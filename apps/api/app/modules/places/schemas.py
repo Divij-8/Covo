@@ -60,6 +60,7 @@ class PlaceSummary(BaseModel):
 
 
 class SearchResponse(BaseModel):
+    autocomplete_enabled: bool = False
     results: list[PlaceSummary]
     count: int
     provider: str
