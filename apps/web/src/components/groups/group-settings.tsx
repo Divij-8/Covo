@@ -10,7 +10,7 @@ import {
   LoaderCircle,
   LogOut,
   MessageCircle,
-  Plus,
+  UserPlus,
   RotateCcw,
   Save,
   Share2,
@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import {GroupDefaults} from "./preferences";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -99,7 +99,7 @@ function initialOf(name: string): string {
   return name.trim().charAt(0).toUpperCase() || "C";
 }
 
-export function GroupSettingsClient({ groupId }: { groupId: string }) {
+export function GroupSettingsClient({ groupId, justCreated }: { groupId: string; justCreated: boolean }) {
   const { getAccessToken, user } = useAuth();
   const { profile, groups, refresh: refreshGroups, setActiveGroup } = useGroups();
   const router = useRouter();
@@ -118,6 +118,10 @@ export function GroupSettingsClient({ groupId }: { groupId: string }) {
   const [inviteRole, setInviteRole] = useState<"member" | "admin">("member");
   const [inviteHours, setInviteHours] = useState("168");
   const [createdInvite, setCreatedInvite] = useState<InvitationCreated | null>(null);
+  const sharePanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (createdInvite) sharePanel.current?.scrollIntoView({ block: "nearest" });
+  }, [createdInvite]);
   const [copied, setCopied] = useState(false);
 
   const [working, setWorking] = useState<string | null>(null);
@@ -131,15 +135,12 @@ export function GroupSettingsClient({ groupId }: { groupId: string }) {
         throw new Error("Your session has ended. Sign in again.");
       }
       const groupData = await apiFetch<Group>(`/api/v1/groups/${groupId}`, { token });
-      const membersData = await apiFetch<GroupMember[]>(
-        `/api/v1/groups/${groupId}/members`,
-        { token },
-      );
-      const invitationsData = canManageGroup(groupData.role)
-        ? await apiFetch<GroupInvitation[]>(`/api/v1/groups/${groupId}/invitations`, {
-            token,
-          })
-        : [];
+      const [membersData, invitationsData] = await Promise.all([
+        apiFetch<GroupMember[]>(`/api/v1/groups/${groupId}/members`, { token }),
+        canManageGroup(groupData.role)
+          ? apiFetch<GroupInvitation[]>(`/api/v1/groups/${groupId}/invitations`, { token })
+          : [],
+      ]);
       setLoadError(null);
       setNotFound(false);
       setGroup(groupData);
@@ -239,7 +240,7 @@ export function GroupSettingsClient({ groupId }: { groupId: string }) {
         {
           method: "POST",
           token,
-          body: { role: inviteRole, expires_in_hours: Number(inviteHours) },
+          body: { role: inviteRole, reusable: inviteRole === "member", expires_in_hours: Number(inviteHours) },
         },
       );
       setCreatedInvite(created);
@@ -249,7 +250,6 @@ export function GroupSettingsClient({ groupId }: { groupId: string }) {
         { token },
       );
       setInvitations(list);
-      setNotice("New invite link created. Share it with one friend.");
     } catch (caught) {
       setActionError(getInvitationErrorMessage(caught));
     } finally {
@@ -512,9 +512,9 @@ export function GroupSettingsClient({ groupId }: { groupId: string }) {
 
       <header className="mt-5 max-w-2xl">
         <p className="text-[0.7rem] font-bold tracking-[0.18em] text-primary uppercase">
-          Group settings
+          {justCreated ? "Group created" : "Group settings"}
         </p>
-        <h1 className="mt-2 font-display text-4xl leading-[1.05] font-semibold tracking-tight sm:text-5xl">
+        <h1 className="mt-2 break-words font-display text-4xl leading-[1.05] font-semibold tracking-tight sm:text-5xl">
           {group.name}
         </h1>
         {group.description ? (
@@ -553,7 +553,180 @@ export function GroupSettingsClient({ groupId }: { groupId: string }) {
       ) : null}
 
       <div className="mt-8 grid gap-5 lg:grid-cols-[1.05fr_0.95fr] lg:items-start">
-        <div className="flex flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-5">
+          {canManage ? (
+            <Card className="p-6 sm:p-7">
+              <div className="flex items-start gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary/15 text-primary">
+                  <Link2 className="size-[1.1rem]" aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 className="font-display text-2xl font-semibold tracking-tight">
+                    Bring your friends along
+                  </h2>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                    {inviteRole === "member"
+                      ? "Share one link in your WhatsApp group. Anyone with it can join until it expires or you revoke it."
+                      : "An admin link works once. Send it privately to someone you trust."}
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleCreateInvite} className="mt-5 grid gap-4 grid-cols-2">
+                <div>
+                  <Label htmlFor="invite-role">Join as</Label>
+                  <Select
+                    id="invite-role"
+                    value={inviteRole}
+                    onChange={(event) =>
+                      setInviteRole(event.target.value === "admin" ? "admin" : "member")
+                    }
+                    disabled={working === "invite"}
+                  >
+                    <option value="member">Member</option>
+                    <option value="admin">Admin</option>
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="invite-expiry">Link expires in</Label>
+                  <Select
+                    id="invite-expiry"
+                    value={inviteHours}
+                    onChange={(event) => setInviteHours(event.target.value)}
+                    disabled={working === "invite"}
+                  >
+                    <option value="24">24 hours</option>
+                    <option value="168">7 days</option>
+                    <option value="720">30 days</option>
+                  </Select>
+                </div>
+                <Button type="submit" disabled={!!working} className="col-span-2">
+                  {working === "invite" ? (
+                    <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <UserPlus className="size-4" aria-hidden="true" />
+                  )}
+                  {inviteRole === "member" ? "Invite friends" : "Create admin link"}
+                </Button>
+              </form>
+
+              {createdInvite && inviteUrl ? (
+                <div ref={sharePanel} role="status" className="mt-5 scroll-mb-28 rounded-2xl border border-primary/30 bg-primary/5 p-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-semibold text-primary">{createdInvite.reusable ? "Reusable group link" : "Single-use link"}</p>
+                    <Badge className="bg-card text-foreground">
+                      {ROLE_LABEL[createdInvite.role]} · expires{" "}
+                      {formatDateTime(createdInvite.expires_at)}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Share or copy this link now. It won’t be shown again after you leave.
+                  </p>
+                  <div className="mt-3 flex flex-col gap-2">
+                    <Input
+                      readOnly
+                      value={inviteUrl}
+                      aria-label="Invitation link"
+                      onFocus={(event) => event.currentTarget.select()}
+                      className="h-10 bg-background text-foreground font-mono text-xs"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        className="w-full"
+                        onClick={shareOnWhatsApp}
+                      >
+                        <MessageCircle className="size-3.5" aria-hidden="true" />
+                        Share on WhatsApp
+                      </Button>
+                      <Button type="button" size="sm" variant="outline" onClick={() => void copyInviteLink()}>
+                        {copied ? (
+                          <>
+                            <Check className="size-3.5" aria-hidden="true" />
+                            Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="size-3.5" aria-hidden="true" />
+                            Copy link
+                          </>
+                        )}
+                      </Button>
+                      {typeof navigator !== "undefined" && "share" in navigator ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void shareNative()}
+                        >
+                          <Share2 className="size-3.5" aria-hidden="true" />
+                          Share
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="mt-6 border-t border-border/70 pt-5">
+                <h3 className="text-sm font-semibold">Recent invitation links</h3>
+                {invitations.length === 0 ? (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    No invitations yet. Create a link above when you are ready to
+                    invite someone.
+                  </p>
+                ) : (
+                  <ul className="mt-3 space-y-2">
+                    {invitations.map((invitation) => (
+                      <li
+                        key={invitation.id}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background/50 px-3.5 py-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold">
+                              {ROLE_LABEL[invitation.role]} · {invitation.reusable ? "Reusable" : "Single use"}
+                            </span>
+                            <span
+                              className={cn(
+                                "inline-flex rounded-full px-2 py-0.5 text-[0.62rem] font-bold tracking-wide uppercase",
+                                STATUS_BADGE[invitation.status],
+                              )}
+                            >
+                              {INVITATION_STATUS_LABEL[invitation.status]}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Created {formatDate(invitation.created_at)} · expires{" "}
+                            {formatDateTime(invitation.expires_at)}
+                          </p>
+                        </div>
+                        {invitation.status === "pending" ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void handleRevoke(invitation)}
+                            disabled={working === `revoke:${invitation.id}`}
+                          >
+                            {working === `revoke:${invitation.id}` ? (
+                              <LoaderCircle
+                                className="size-3.5 animate-spin"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <UserMinus className="size-3.5" aria-hidden="true" />
+                            )}
+                            Revoke
+                          </Button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </Card>
+          ) : null}
           <Card className="p-6 sm:p-7">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -627,182 +800,9 @@ export function GroupSettingsClient({ groupId }: { groupId: string }) {
           </Card>
 
           <GroupDefaults groupId={group.id} canManage={canManage}/>
-          {canManage ? (
-            <Card className="p-6 sm:p-7">
-              <div className="flex items-start gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#f8e3d6] text-[#b8431d]">
-                  <Link2 className="size-[1.1rem]" aria-hidden="true" />
-                </span>
-                <div>
-                  <h2 className="font-display text-2xl font-semibold tracking-tight">
-                    Invite friends
-                  </h2>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                    Create a private link to share on WhatsApp or any chat app.
-                    Each link works once and expires on its own.
-                  </p>
-                </div>
-              </div>
-
-              <form onSubmit={handleCreateInvite} className="mt-5 grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-                <div>
-                  <Label htmlFor="invite-role">Join as</Label>
-                  <Select
-                    id="invite-role"
-                    value={inviteRole}
-                    onChange={(event) =>
-                      setInviteRole(event.target.value === "admin" ? "admin" : "member")
-                    }
-                    disabled={working === "invite"}
-                  >
-                    <option value="member">Member</option>
-                    <option value="admin">Admin</option>
-                  </Select>
-                </div>
-                <div>
-                  <Label htmlFor="invite-expiry">Link expires in</Label>
-                  <Select
-                    id="invite-expiry"
-                    value={inviteHours}
-                    onChange={(event) => setInviteHours(event.target.value)}
-                    disabled={working === "invite"}
-                  >
-                    <option value="24">24 hours</option>
-                    <option value="168">7 days</option>
-                    <option value="720">30 days</option>
-                  </Select>
-                </div>
-                <Button type="submit" disabled={working === "invite"} className="sm:mb-0">
-                  {working === "invite" ? (
-                    <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Plus className="size-4" aria-hidden="true" />
-                  )}
-                  Create link
-                </Button>
-              </form>
-
-              {createdInvite && inviteUrl ? (
-                <div className="mt-5 rounded-2xl border border-[#bfdcd3] bg-[#eef7f4] p-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-semibold text-[#15564c]">New invite link</p>
-                    <Badge className="bg-white/70 text-[#15564c]">
-                      {ROLE_LABEL[createdInvite.role]} · expires{" "}
-                      {formatDateTime(createdInvite.expires_at)}
-                    </Badge>
-                  </div>
-                  <p className="mt-1 text-xs text-[#2c6a5f]">
-                    Copy it now. For security, Covo does not show this link again.
-                  </p>
-                  <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                    <Input
-                      readOnly
-                      value={inviteUrl}
-                      aria-label="Invitation link"
-                      onFocus={(event) => event.currentTarget.select()}
-                      className="h-10 bg-white/80 text-[#102723] font-mono text-xs"
-                    />
-                    <div className="flex flex-wrap gap-2">
-                      <Button type="button" size="sm" onClick={() => void copyInviteLink()}>
-                        {copied ? (
-                          <>
-                            <Check className="size-3.5" aria-hidden="true" />
-                            Copied
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="size-3.5" aria-hidden="true" />
-                            Copy link
-                          </>
-                        )}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={shareOnWhatsApp}
-                      >
-                        <MessageCircle className="size-3.5" aria-hidden="true" />
-                        WhatsApp
-                      </Button>
-                      {typeof navigator !== "undefined" && "share" in navigator ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void shareNative()}
-                        >
-                          <Share2 className="size-3.5" aria-hidden="true" />
-                          Share
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="mt-6 border-t border-border/70 pt-5">
-                <h3 className="text-sm font-semibold">Recent invitation links</h3>
-                {invitations.length === 0 ? (
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    No invitations yet. Create a link above when you are ready to
-                    invite someone.
-                  </p>
-                ) : (
-                  <ul className="mt-3 space-y-2">
-                    {invitations.map((invitation) => (
-                      <li
-                        key={invitation.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background/50 px-3.5 py-3"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-semibold">
-                              {ROLE_LABEL[invitation.role]} invite
-                            </span>
-                            <span
-                              className={cn(
-                                "inline-flex rounded-full px-2 py-0.5 text-[0.62rem] font-bold tracking-wide uppercase",
-                                STATUS_BADGE[invitation.status],
-                              )}
-                            >
-                              {INVITATION_STATUS_LABEL[invitation.status]}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            Created {formatDate(invitation.created_at)} · expires{" "}
-                            {formatDateTime(invitation.expires_at)}
-                          </p>
-                        </div>
-                        {invitation.status === "pending" ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => void handleRevoke(invitation)}
-                            disabled={working === `revoke:${invitation.id}`}
-                          >
-                            {working === `revoke:${invitation.id}` ? (
-                              <LoaderCircle
-                                className="size-3.5 animate-spin"
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <UserMinus className="size-3.5" aria-hidden="true" />
-                            )}
-                            Revoke
-                          </Button>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </Card>
-          ) : null}
         </div>
 
-        <div className="flex flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-5">
           <Card className="p-6 sm:p-7">
             <div className="flex items-center justify-between gap-3">
               <div>
