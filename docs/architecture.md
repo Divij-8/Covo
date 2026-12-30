@@ -127,15 +127,15 @@ Migrations so far:
 
 ### Places provider isolation and storage rules
 
-- `PlacesProvider` exposes `search`, `details` and `photo`. The Ola Maps adapter
-  is the only file with Ola-specific request paths, parameters and response
-  parsing. The fixture provider is isolated and disabled by default.
+- `PlacesProvider` exposes search, autocomplete, details and photos. Geoapify is
+  the default provider. Without its API key, Covo uses the Hyderabad guide.
+  The optional Ola adapter and development fixtures are separate.
 - Provider keys live only in API settings. They are never passed to the web app,
   logged or placed in error messages.
 - Search results are transient. Provider data is stored only as a snapshot when
   a place is saved. Snapshots can be refreshed or removed without affecting
   Covo-owned rows.
-- Ola Maps terms do not clearly permit or ban storing place data. Photo proxying
+- Geoapify provides place data. Leaflet displays OpenStreetMap tiles. Photo proxying
   is disabled by default for live providers, and map tiles are not proxied or
   cached. See `docs/places-provider.md`.
 - Saving by internal `place_id` or by `provider` + `provider_place_id` resolves
