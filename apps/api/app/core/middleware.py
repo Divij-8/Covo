@@ -32,10 +32,11 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
 
         duration_ms = round((time.perf_counter() - started) * 1000, 2)
         response.headers[REQUEST_ID_HEADER] = request_id
+        response.headers["Cache-Control"] = "no-store, private"
         logger.info(
             "%s %s -> %s (%.2f ms)",
             request.method,
-            request.url.path,
+            getattr(request.scope.get("route"), "path", "<unmatched>"),
             response.status_code,
             duration_ms,
         )
