@@ -95,6 +95,7 @@ def _to_invitation_read(invitation: GroupInvitation, now: datetime) -> Invitatio
         id=invitation.id,
         group_id=invitation.group_id,
         role=invitation.role,
+        reusable=invitation.reusable,
         status=_effective_status(invitation, now),
         invited_by_id=invitation.invited_by_id,
         expires_at=invitation.expires_at,
@@ -281,11 +282,15 @@ def create_invitation(
     role: str,
     expires_in_hours: int | None,
     settings: Settings,
+    *,
+    reusable: bool = False,
 ) -> InvitationCreated:
     actor = require_membership(db, group_id, user.id)
     require_manager(actor)
     if role not in (MemberRole.ADMIN.value, MemberRole.MEMBER.value):
         raise AppError(422, "validation_error", "Invitations can only grant admin or member roles.")
+    if reusable and role != MemberRole.MEMBER.value:
+        raise AppError(422, "validation_error", "Only member invitations can be reusable.")
     hours = expires_in_hours or settings.invitation_default_expiry_hours
     if hours < 1 or hours > settings.invitation_max_expiry_hours:
         raise AppError(
@@ -300,6 +305,7 @@ def create_invitation(
         group_id=group_id,
         invited_by_id=user.id,
         token_hash=hash_invitation_token(token),
+        reusable=reusable,
         role=MemberRole(role),
         status=InvitationStatus.PENDING,
         expires_at=now + timedelta(hours=hours),
@@ -315,6 +321,7 @@ def create_invitation(
         id=invitation.id,
         group_id=invitation.group_id,
         role=invitation.role,
+        reusable=invitation.reusable,
         token=token,
         expires_at=invitation.expires_at,
         created_at=invitation.created_at,
@@ -371,6 +378,7 @@ def preview_invitation(db: Session, token: str) -> InvitationPreview:
         member_count=_member_count(db, group.id),
         inviter_display_name=inviter_name,
         role=invitation.role,
+        reusable=invitation.reusable,
         status=status,
         valid=status is InvitationStatus.PENDING,
         expires_at=invitation.expires_at,
@@ -431,22 +439,27 @@ def accept_invitation(db: Session, user: User, token: str) -> GroupRead:
         raise AppError(409, "already_member", "You are already a member of this group.")
 
     user_id = user.id
+    reusable = invitation.reusable
     # End the read transaction before the conditional claim so concurrent
     # acceptances never wait on an old snapshot, and the claim is atomic.
     db.rollback()
 
+    # Lock even reusable links with a conditional write. Revocation and joining
+    # serialize on this row. The membership unique key guards duplicate joins.
+    changes = {"status": InvitationStatus.PENDING} if reusable else {
+        "status": InvitationStatus.ACCEPTED,
+        "responded_at": now,
+        "accepted_by_id": user_id,
+    }
     claim = (
         update(GroupInvitation)
         .where(
             GroupInvitation.token_hash == token_hash,
+            GroupInvitation.reusable == reusable,
             GroupInvitation.status == InvitationStatus.PENDING,
             GroupInvitation.expires_at > now,
         )
-        .values(
-            status=InvitationStatus.ACCEPTED,
-            responded_at=now,
-            accepted_by_id=user_id,
-        )
+        .values(**changes)
         .returning(GroupInvitation.group_id, GroupInvitation.role)
         .execution_options(synchronize_session=False)
     )
