@@ -103,6 +103,22 @@ Supabase `NEXT_PUBLIC_*` values are baked into the web build and passed as
 Compose build arguments from `.env`. After changing them, run
 `docker compose build web` and restart the web service.
 
+## Production
+
+[Open Covo](https://covo-hyd.vercel.app) or check [API readiness](https://covo-hyd-api.vercel.app/api/v1/health/ready).
+The two Vercel projects use the contents of `apps/web` and `apps/api` respectively as their deployment roots.
+GitHub Actions runs tests, type checking, lint, a build and migration compilation.
+Publishing is manual until the Vercel account is linked to GitHub.
+
+- Keep `AUTH_DEV_MODE`, `NEXT_PUBLIC_DEMO_AUTH` and fixture access off. Set `APP_ENV=production`.
+- Set `CORS_ORIGINS`, `APP_ORIGIN` and `NEXT_PUBLIC_APP_ORIGIN` to the canonical HTTPS web origin. Use the API origin for `NEXT_PUBLIC_API_BASE_URL`.
+- Use the same Supabase project for `SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL` and its publishable key in `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+- Supabase Postgres holds the private tables in schema `covo`. Keep this schema outside the Data API. Only the backend needs the restricted runtime role and pooled `DATABASE_URL`. Never give it DDL permissions.
+- Before a schema release, back up the database and review the SQL from `alembic upgrade <current_revision>:head --sql` in apps/api. Apply as the migration owner with the search path set to `covo` and grant only required access to new tables. Verify the Alembic revision and API readiness before publishing.
+- Configure Supabase Auth with the HTTPS site URL and allow the production paths `/auth/recovery` and `/auth/callback`. Test recovery using an authorized inbox. Supabase Auth mail is separate from the API's optional SMTP login alerts.
+- Without an Ola Maps key the API searches the built-in Hyderabad guide. Add `OLA_MAPS_API_KEY` only in the API project for live search.
+- After release, check sign-in, group creation, guide search and outsider denial. To roll back app code, promote the previous compatible production deployment in each Vercel project. Database changes require a separate migration plan.
+
 ## Demo login (local testing only)
 
 You can test the full group flow before adding Supabase. Demo mode is off by
@@ -429,7 +445,7 @@ Not implemented yet:
 - Live provider verification with a real Ola Maps key (only mocked HTTP and the
   fixture provider were tested).
 - Redis usage (service exists, no code uses it yet).
-- CI pipelines and deployment manifests.
+- Automatic production deployment from GitHub.
 
 ## Development notes
 
