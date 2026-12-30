@@ -201,6 +201,7 @@ def search_places(
     longitude: float | None,
     radius_m: int | None,
     settings: Settings,
+    autocomplete: bool = False,
 ) -> SearchResponse:
     cleaned_query = (query or "").strip()
     cleaned_location = (location or "").strip() or settings.places_default_location
@@ -215,15 +216,20 @@ def search_places(
     if len(cleaned_location) > 120:
         raise AppError(422, "validation_error", "Location must be 120 characters or less.")
 
-    provider_results = _call_provider(
-        provider.search,
-        query=cleaned_query,
-        category=category,
-        location=cleaned_location,
-        latitude=latitude if latitude is not None else settings.places_default_lat,
-        longitude=longitude if longitude is not None else settings.places_default_lng,
-        radius_m=radius_m if radius_m is not None else settings.places_default_radius_m,
-    )
+    lat = latitude if latitude is not None else settings.places_default_lat
+    lng = longitude if longitude is not None else settings.places_default_lng
+    if autocomplete:
+        if len(cleaned_query) < 3:
+            raise AppError(422, "validation_error", "Type at least three characters.")
+        provider_results = _call_provider(
+            provider.autocomplete, query=cleaned_query, latitude=lat, longitude=lng
+        )
+    else:
+        provider_results = _call_provider(
+            provider.search, query=cleaned_query, category=category, location=cleaned_location,
+            latitude=lat, longitude=lng,
+            radius_m=radius_m if radius_m is not None else settings.places_default_radius_m,
+        )
 
     if category is not None:
         provider_results = [item for item in provider_results if item.category is category]
@@ -260,6 +266,7 @@ def search_places(
         for item in provider_results
     ]
     return SearchResponse(
+        autocomplete_enabled=settings.places_provider == "ola_maps" and bool(settings.ola_maps_api_key),
         results=results,
         count=len(results),
         provider=provider.name,
