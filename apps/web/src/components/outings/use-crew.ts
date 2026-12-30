@@ -62,6 +62,7 @@ export function useCrew() {
     people: people.data ?? [],
     marks: marks.data ?? [],
     guide: guide.data?.results ?? [],
+    liveSuggestions: guide.data?.autocomplete_enabled ?? false,
     guideError: guide.error,
     base,
     write,
