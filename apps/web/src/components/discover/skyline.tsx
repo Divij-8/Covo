@@ -10,16 +10,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Search,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { placeDetailHref } from "@/lib/places";
 import type { PlaceSummary, SavedPlaceRead } from "@/lib/types";
-import { startAmbience } from "./ambience";
 
 const frames = [
   {
@@ -51,31 +48,6 @@ const frames = [
       "Climb the ramparts for a wide view of Hyderabad from the old citadel.",
   },
 ];
-
-function SoundSwitch() {
-  const sound = useRef<ReturnType<typeof startAmbience> | null>(null);
-  const [playing, setPlaying] = useState(false);
-  useEffect(() => () => sound.current?.stop(), []);
-  const label = playing ? "Mute nature sounds" : "Play nature sounds";
-  return (
-    <button
-      type="button"
-      aria-pressed={playing}
-      aria-label={label}
-      title={label}
-      className="sky-button"
-      onClick={() => {
-        if (sound.current) {
-          sound.current.stop();
-          sound.current = null;
-        } else sound.current = startAmbience();
-        setPlaying(Boolean(sound.current));
-      }}
-    >
-      {playing ? <Volume2 size={18} /> : <VolumeX size={18} />}
-    </button>
-  );
-}
 
 function GuideSearch({ guide }: { guide: PlaceSummary[] }) {
   const [q, setQ] = useState("");
@@ -300,7 +272,6 @@ export function Skyline({
         </div>
         <div className="feature-tools">
           <GuideSearch guide={guide} />
-          <SoundSwitch />
         </div>
         {navigation}
       </div>
