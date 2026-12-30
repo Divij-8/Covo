@@ -24,7 +24,9 @@ from app.modules.places.models import (
     Place,
     PlaceProviderData,
 )
-from app.modules.places.providers import Guide, provider_error_to_app_error
+from app.modules.places.providers import (
+    GeoapifyProvider, Guide, OlaMapsProvider, provider_error_to_app_error,
+)
 from app.modules.places.providers.base import (
     PlacesProvider,
     PlacesProviderError,
@@ -43,7 +45,7 @@ from app.modules.places.schemas import (
 from app.modules.users.models import User
 
 
-def _attribution(provider: PlacesProvider) -> AttributionRead:
+def _attribution(provider: PlacesProvider | type[PlacesProvider]) -> AttributionRead:
     return AttributionRead(
         provider=provider.name,
         text=provider.attribution_text,
@@ -55,8 +57,10 @@ def _attribution(provider: PlacesProvider) -> AttributionRead:
 def _provider_snapshot(
     provider: PlacesProvider, data: PlaceProviderData
 ) -> ProviderDetailsRead:
-    if data.provider == "guide":
-        provider = Guide()
+    # A saved snapshot retains its own attribution when the active provider changes.
+    source = {"guide": Guide, "geoapify": GeoapifyProvider, "ola_maps": OlaMapsProvider}.get(
+        data.provider
+    )
     return ProviderDetailsRead(
         provider=data.provider,
         provider_place_id=data.provider_place_id,
@@ -69,7 +73,7 @@ def _provider_snapshot(
         rating=data.rating,
         rating_count=data.rating_count,
         photo_refs=list(data.photo_refs or []),
-        attribution=_attribution(provider),
+        attribution=_attribution(source or provider),
         fetched_at=data.fetched_at,
         stored=True,
     )
@@ -266,7 +270,7 @@ def search_places(
         for item in provider_results
     ]
     return SearchResponse(
-        autocomplete_enabled=settings.places_provider == "ola_maps" and bool(settings.ola_maps_api_key),
+        autocomplete_enabled=settings.live_places_enabled,
         results=results,
         count=len(results),
         provider=provider.name,
