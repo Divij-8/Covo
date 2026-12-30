@@ -1,0 +1,30 @@
+name: covo-demo
+services:
+  db:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  api:
+    ports: !override ["127.0.0.1:8100:8000"]
+    environment:
+      APP_ENV: development
+      AUTH_DEV_MODE: "true"
+      CORS_ORIGINS: http://localhost:3100
+      PLACES_PROVIDER: fixture
+      PLACES_FIXTURE_ENABLED: "true"
+      SUPABASE_URL: ""
+      SUPABASE_JWT_SECRET: ""
+      OLA_MAPS_API_KEY: ""
+      SMTP_HOST: ""
+      SMTP_PASSWORD: ""
+  web:
+    ports: !override ["127.0.0.1:3100:3000"]
+    build:
+      args: &demo
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:8100
+        NEXT_PUBLIC_SUPABASE_URL: ""
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ""
+        NEXT_PUBLIC_DEMO_AUTH: "true"
+        APP_ORIGIN: http://localhost:3100
+        NEXT_PUBLIC_APP_ORIGIN: http://localhost:3100
+    environment: *demo
