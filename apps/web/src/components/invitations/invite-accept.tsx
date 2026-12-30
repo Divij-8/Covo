@@ -332,7 +332,8 @@ export function InviteAccept({ token }: { token: string }) {
                   )}
                 </Button>
                 <p className="text-center text-xs text-muted-foreground">
-                  Signed in as {user.email ?? "your Covo account"}. The link works once.
+                  Signed in as {user.email ?? "your Covo account"}.{" "}
+                  {preview.reusable ? "This group link can be used by multiple friends." : "This link works once."}
                 </p>
               </div>
             ) : (
