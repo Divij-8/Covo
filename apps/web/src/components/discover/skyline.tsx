@@ -14,9 +14,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+import { apiFetch } from "@/lib/api-client";
 import { placeDetailHref } from "@/lib/places";
-import type { PlaceSummary, SavedPlaceRead } from "@/lib/types";
+import type { PlaceSummary, SavedPlaceRead, SearchResponse } from "@/lib/types";
 
 const frames = [
   {
@@ -49,18 +51,49 @@ const frames = [
   },
 ];
 
-function GuideSearch({ guide }: { guide: PlaceSummary[] }) {
+function GuideSearch({ guide, live }: { guide: PlaceSummary[]; live: boolean }) {
+  const { getAccessToken } = useAuth();
+  const [suggestions, setSuggestions] = useState<SearchResponse | null>(null);
   const [q, setQ] = useState("");
   const [show, setShow] = useState(false);
   const router = useRouter();
   const query = q.trim().toLowerCase();
-  const matches = guide
+  useEffect(() => {
+    if (!live || !show || query.length < 3) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = window.setTimeout(async () => {
+      try {
+        const token = await getAccessToken();
+        if (!token || signal.aborted) return;
+        const params = new URLSearchParams({ q: query, autocomplete: "true" });
+        const data = await apiFetch<SearchResponse>(
+          `/api/v1/places/search?${params}`, { token, signal },
+        );
+        if (!signal.aborted) setSuggestions(data);
+      } catch {
+        // Local matches and full search remain usable during a provider outage.
+        if (!signal.aborted) setSuggestions(null);
+      }
+    }, 350);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [getAccessToken, live, query, show]);
+
+  const local = guide
     .filter((p) =>
       [p.name, p.area, p.category].some((s) =>
         s?.toLowerCase().includes(query),
       ),
     )
     .slice(0, 4);
+  const remote = live && suggestions?.query === query ? suggestions.results : [];
+  const matches = [
+    ...local.slice(0, remote.length ? 1 : 4),
+    ...remote,
+  ].slice(0, 4);
   return (
     <form
       action="/places"
@@ -116,18 +149,25 @@ function GuideSearch({ guide }: { guide: PlaceSummary[] }) {
         <div className="guide-suggestions">
           {matches.map((p) => (
             <Link
-              key={p.provider_place_id}
+              key={p.provider + p.provider_place_id}
+              prefetch={false}
               href={placeDetailHref(p)}
               onMouseDown={(e) => e.preventDefault()}
             >
               <MapPin size={16} />
-              <span>
+              <span className="min-w-0 truncate">
                 {p.name}
-                <small>{p.area}</small>
+                <small className="truncate">{p.area ?? p.address}</small>
               </span>
               <ArrowRight size={15} className="ml-auto" />
             </Link>
           ))}
+          {remote.length > 0 && suggestions?.attribution.url && (
+            <a href={suggestions.attribution.url} target="_blank" rel="noreferrer"
+              onMouseDown={(event) => event.preventDefault()}>
+              <small>Live results from {suggestions.attribution.text}</small>
+            </a>
+          )}
         </div>
       )}
     </form>
@@ -135,11 +175,13 @@ function GuideSearch({ guide }: { guide: PlaceSummary[] }) {
 }
 
 export function Skyline({
+  liveSuggestions,
   guide,
   saved,
   save,
   busy,
 }: {
+  liveSuggestions: boolean;
   guide: PlaceSummary[];
   saved: SavedPlaceRead[];
   save: (place: PlaceSummary) => Promise<void>;
@@ -271,7 +313,7 @@ export function Skyline({
           </button>
         </div>
         <div className="feature-tools">
-          <GuideSearch guide={guide} />
+          <GuideSearch guide={guide} live={liveSuggestions} />
         </div>
         {navigation}
       </div>
