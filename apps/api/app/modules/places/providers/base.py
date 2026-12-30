@@ -75,6 +75,10 @@ class PlacesProvider(ABC):
     ) -> list[ProviderPlace]:
         """Search places near a location."""
 
+    def autocomplete(self, *, query: str, latitude: float, longitude: float) -> list[ProviderPlace]:
+        """Providers without live suggestions rely on the bundled guide."""
+        return []
+
     @abstractmethod
     def details(self, provider_place_id: str) -> ProviderPlace:
         """Fetch one place by its external provider id."""
