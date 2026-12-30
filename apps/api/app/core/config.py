@@ -53,7 +53,8 @@ class Settings(BaseSettings):
     invitation_max_expiry_hours: int = 720
 
     # Places discovery. Provider keys are server-side only.
-    places_provider: Literal["ola_maps", "fixture", "none"] = "ola_maps"
+    places_provider: Literal["geoapify", "ola_maps", "fixture", "none"] = "geoapify"
+    geoapify_api_key: str | None = None
     ola_maps_api_key: str | None = None
     ola_maps_base_url: str = "https://api.olamaps.io"
     places_fixture_enabled: bool = False
@@ -70,6 +71,7 @@ class Settings(BaseSettings):
         "supabase_url",
         "supabase_jwt_secret",
         "redis_url",
+        "geoapify_api_key",
         "ola_maps_api_key",
         mode="before",
     )
@@ -108,6 +110,13 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> tuple[str, ...]:
         """CORS origins parsed from the comma-separated `CORS_ORIGINS` value."""
         return tuple(origin.strip() for origin in self.cors_origins.split(",") if origin.strip())
+
+    @property
+    def live_places_enabled(self) -> bool:
+        return bool(
+            (self.places_provider == "geoapify" and self.geoapify_api_key)
+            or (self.places_provider == "ola_maps" and self.ola_maps_api_key)
+        )
 
     @property
     def is_production(self) -> bool:
