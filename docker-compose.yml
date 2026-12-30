@@ -1,0 +1,101 @@
+name: covo
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-covo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-covo}
+      POSTGRES_DB: ${POSTGRES_DB:-covo}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - covo_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-covo} -d ${POSTGRES_DB:-covo}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - covo_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./apps/api
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-covo}:${POSTGRES_PASSWORD:-covo}@db:5432/${POSTGRES_DB:-covo}
+      REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SUPABASE_JWT_AUDIENCE: ${SUPABASE_JWT_AUDIENCE:-authenticated}
+      AUTH_DEV_MODE: ${AUTH_DEV_MODE:-false}
+      INVITATION_DEFAULT_EXPIRY_HOURS: ${INVITATION_DEFAULT_EXPIRY_HOURS:-168}
+      INVITATION_MAX_EXPIRY_HOURS: ${INVITATION_MAX_EXPIRY_HOURS:-720}
+      PLACES_PROVIDER: ${PLACES_PROVIDER:-ola_maps}
+      OLA_MAPS_API_KEY: ${OLA_MAPS_API_KEY:-}
+      OLA_MAPS_BASE_URL: ${OLA_MAPS_BASE_URL:-https://api.olamaps.io}
+      PLACES_FIXTURE_ENABLED: ${PLACES_FIXTURE_ENABLED:-false}
+      PLACES_DEFAULT_LOCATION: ${PLACES_DEFAULT_LOCATION:-Hyderabad}
+      PLACES_DEFAULT_LAT: ${PLACES_DEFAULT_LAT:-17.3850}
+      PLACES_DEFAULT_LNG: ${PLACES_DEFAULT_LNG:-78.4867}
+      PLACES_DEFAULT_RADIUS_M: ${PLACES_DEFAULT_RADIUS_M:-10000}
+      PLACES_PHOTO_PROXY_ENABLED: ${PLACES_PHOTO_PROXY_ENABLED:-false}
+      PLACES_HTTP_TIMEOUT_SECONDS: ${PLACES_HTTP_TIMEOUT_SECONDS:-8}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
+        NEXT_PUBLIC_DEMO_AUTH: ${NEXT_PUBLIC_DEMO_AUTH:-false}
+        APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+        NEXT_PUBLIC_APP_ORIGIN: ${NEXT_PUBLIC_APP_ORIGIN:-http://localhost:3000}
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
+      NEXT_PUBLIC_DEMO_AUTH: ${NEXT_PUBLIC_DEMO_AUTH:-false}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      NEXT_PUBLIC_APP_ORIGIN: ${NEXT_PUBLIC_APP_ORIGIN:-http://localhost:3000}
+      # Server-side fetches run inside the web container, where the API is
+      # reachable by service name rather than localhost.
+      API_BASE_URL: http://api:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  covo_db_data:
+  covo_redis_data:
