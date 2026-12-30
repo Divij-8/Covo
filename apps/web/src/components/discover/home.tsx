@@ -104,6 +104,7 @@ export function Home() {
     <div className="discover-world">
       <Skyline
         guide={crew.guide}
+        liveSuggestions={crew.liveSuggestions}
         saved={crew.saved}
         save={save}
         busy={!!busy}
