@@ -34,6 +34,9 @@ def configure_logging(level: str) -> None:
     root.handlers.clear()
     root.addHandler(handler)
     root.setLevel(numeric_level)
+    # Provider URLs can carry API keys in the query string.
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(max(numeric_level, logging.WARNING))
 
     # Uvicorn installs its own handlers; let messages flow through the root logger.
     for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
