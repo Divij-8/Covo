@@ -17,7 +17,7 @@ from app.modules.places.providers.taxonomy import map_provider_category
 def test_fixture_is_disabled_by_default_and_forbidden_in_production() -> None:
     settings = Settings(_env_file=None, app_env="development")
     assert settings.places_fixture_enabled is False
-    assert settings.places_provider == "ola_maps"
+    assert settings.places_provider == "geoapify"
 
     with pytest.raises(ValueError):
         Settings(_env_file=None, app_env="development", places_provider="fixture")
