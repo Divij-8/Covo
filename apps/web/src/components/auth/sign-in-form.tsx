@@ -100,7 +100,6 @@ export function SignInForm({
         return;
       }
       router.replace(safeNext ?? "/");
-      router.refresh();
       return;
     }
 
@@ -124,7 +123,6 @@ export function SignInForm({
       return;
     }
     router.replace(safeNext ?? "/");
-    router.refresh();
   }
 
   if (help)
@@ -393,7 +391,7 @@ export function SignInForm({
         ) : (
           <p className="mt-6 border-t border-border/70 pt-5 text-center text-sm text-muted-foreground">
             New to Covo?{" "}
-            <Link
+            <Link prefetch={false}
               href={
                 safeNext
                   ? `/sign-up?next=${encodeURIComponent(safeNext)}`
