@@ -537,3 +537,35 @@ def test_invitation_expiry_setting_is_used() -> None:
 def test_invitation_expiry_setting_can_be_overridden_per_invite() -> None:
     # Schema keeps explicit expiry optional; API tests cover bounds.
     assert InvitationCreate().expires_in_hours is None
+
+def test_reusable_member_invitation(api_client: TestClient, engine) -> None:
+    c = api_client
+    gid = _group(c)["id"]
+    path = f"/api/v1/groups/{gid}/invitations"
+    owner = _headers("asha")
+    assert c.post(path, headers=owner, json={"role": "admin", "reusable": True}).status_code == 422
+    link = c.post(path, headers=owner, json={"reusable": True}).json()
+    assert link["reusable"] is True
+
+    def join(name):
+        return c.post("/api/v1/invitations/accept", headers=_headers(name),
+                      json={"token": link["token"]})
+
+    assert join("ravi").json()["role"] == "member"
+    assert join("ravi").status_code == 409
+    preview = c.get(f"/api/v1/invitations/{link['token']}/preview").json()
+    assert preview["valid"] and preview["reusable"]
+    assert join("isha").json()["member_count"] == 3
+    assert c.get(path, headers=owner).json()[0]["status"] == "pending"
+    assert c.post(path, headers=_headers("isha"), json={"reusable": True}).status_code == 403
+    revoke = f"{path}/{link['id']}/revoke"
+    assert c.post(revoke, headers=_headers("outsider")).status_code == 404
+    assert c.post(revoke, headers=owner).status_code == 200
+    assert join("jay").status_code == 410
+    assert c.get(f"/api/v1/groups/{gid}", headers=_headers("ravi")).status_code == 200
+    link = c.post(path, headers=owner, json={"reusable": True}).json()
+    with Session(engine) as session:
+        invitation = session.get(GroupInvitation, uuid.UUID(link["id"]))
+        invitation.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+        session.commit()
+    assert join("jay").status_code == 410
