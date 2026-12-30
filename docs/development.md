@@ -92,7 +92,7 @@ Publishing is manual until the Vercel account is linked to GitHub.
 - Supabase Postgres holds the private tables in schema `covo`. Keep this schema outside the Data API. Only the backend needs the restricted runtime role and pooled `DATABASE_URL`. Never give it DDL permissions.
 - Before a schema release, back up the database and review the SQL from `alembic upgrade <current_revision>:head --sql` in apps/api. Apply as the migration owner with the search path set to `covo` and grant only required access to new tables. Verify the Alembic revision and API readiness before publishing.
 - Configure Supabase Auth with the HTTPS site URL and allow the production paths `/auth/recovery` and `/auth/callback`. Test recovery using an authorized inbox. Supabase Auth mail is separate from the API's optional SMTP login alerts.
-- Without an Ola Maps key the API searches the built-in Hyderabad guide. Add `OLA_MAPS_API_KEY` only in the API project for live search.
+- Without a Geoapify key the API searches the built-in Hyderabad guide. Add `GEOAPIFY_API_KEY` only in the API project for live search.
 - After release, check sign-in, group creation, guide search and outsider denial. To roll back app code, promote the previous compatible production deployment in each Vercel project. Database changes require a separate migration plan.
 
 ## Demo login (local testing only)
@@ -214,7 +214,8 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `AUTH_DEV_MODE` | api | `false` | Dev/test header auth for backend testing only; refused outside development/test |
 | `INVITATION_DEFAULT_EXPIRY_HOURS` | api | `168` | Default invite link lifetime (7 days) |
 | `INVITATION_MAX_EXPIRY_HOURS` | api | `720` | Maximum invite link lifetime (30 days) |
-| `PLACES_PROVIDER` | api | `ola_maps` | Places provider adapter: `ola_maps`, `fixture` or `none` |
+| `PLACES_PROVIDER` | api | `geoapify` | Places provider adapter: `geoapify`, `ola_maps`, `fixture` or `none` |
+| `GEOAPIFY_API_KEY` | api only | empty | Sensitive server key for Geoapify search and place details |
 | `OLA_MAPS_API_KEY` | api only | empty | Server-side Ola Maps key; never give it to the web app |
 | `OLA_MAPS_BASE_URL` | api | `https://api.olamaps.io` | Ola Maps API base URL |
 | `PLACES_FIXTURE_ENABLED` | api | `false` | Development/test fixture provider; refused in production |
@@ -362,7 +363,7 @@ docker compose config --quiet
 ## Places provider and development fixtures
 
 Places search and details use a provider adapter. The configured provider is
-Ola Maps. Add `OLA_MAPS_API_KEY` to the root `.env` to enable live search.
+Geoapify. Add `GEOAPIFY_API_KEY` to the root `.env` to enable live search.
 Without a key, the default adapter falls back to the small Covo guide. The key is
 read only by the API and is never passed to the browser.
 
@@ -378,11 +379,9 @@ Fixture rows are named "Sample … (Fixture)" and show a Fixture badge. The API
 refuses fixture mode in production. The fixture provider is isolated in
 `apps/api/app/modules/places/providers/fixture.py`.
 
-Ola Maps terms do not clearly permit storing place data, so search results are
-not stored. Saving a place stores a small provider snapshot that can be
-refreshed or removed without losing Covo group data. Photo proxying for live
-providers is off by default. See [place providers](places-provider.md) for the exact
-clauses, unresolved restrictions and questions for Ola.
+Search results are transient. Saving a place stores a provider snapshot that can be
+refreshed or removed without losing the group save. See [place providers](places-provider.md)
+for setup, attribution and storage details.
 
 ## Current scope
 
@@ -392,7 +391,7 @@ Implemented:
   Hidden Gems, Ride Destinations), search by name, category and location,
   provider-backed results, detail pages with photos/map link/attribution,
   save to the selected group, shared saved places and duplicate-safe saving.
-- Provider isolation: Ola Maps adapter, opt-in fixture provider, replaceable
+- Provider isolation: Geoapify and Ola Maps adapters, opt-in fixture provider, replaceable
   provider snapshots and clearly separated Covo/provider data.
 - Shared collections with group-specific names and membership checks.
 - App shell with desktop navigation, mobile bottom navigation and group switcher.
@@ -417,8 +416,6 @@ Not implemented yet:
 - Change password from account settings.
 - PostGIS columns and geospatial search (the extension is enabled in the image;
   places currently delegate location search to the provider).
-- Live provider verification with a real Ola Maps key (only mocked HTTP and the
-  fixture provider were tested).
 - Redis usage (service exists, no code uses it yet).
 - Automatic production deployment from GitHub.
 
