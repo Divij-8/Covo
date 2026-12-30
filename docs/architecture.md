@@ -200,7 +200,8 @@ Admins cannot grant themselves ownership.
   Tokens are never logged.
 - Expiry defaults to 168 hours. A request can choose 1 to 720 hours; the
   maximum is configurable with `INVITATION_MAX_EXPIRY_HOURS`.
-- Invitations are single-use. Acceptance runs an atomic conditional update:
+- New member invitations can opt into reuse. The app sets this flag for members. The database forbids reusable admin invitations. Reusable acceptance conditionally updates the pending row in the membership transaction, keeping it pending so another friend can join. Revocation serializes against the same row. The raw token is returned only at creation.
+- Existing invitations and requests without the flag are single-use. Their acceptance runs an atomic conditional update:
 
   ```sql
   UPDATE group_invitations
