@@ -389,3 +389,35 @@ def test_private_collections(places_client: TestClient, engine) -> None:
     assert client.delete(path, headers=friend).status_code == 204
     assert client.get(url, headers=owner).json() == []
     assert client.get(base + "/places", headers=owner).json()[0]["place_id"] == pid
+
+
+def test_live_suggestions_require_auth_and_never_store_predictions(engine, dev_settings):
+    import httpx
+    from app.modules.places.providers.ola_maps import OlaMapsProvider
+
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        return httpx.Response(200, json={"status": "ok", "predictions": [{
+            "place_id": "ola-platform:123", "description": "Lake, Hyderabad",
+            "structured_formatting": {"main_text": "Lake", "secondary_text": "Hyderabad"},
+        }]})
+
+    settings = dev_settings.model_copy(update={"ola_maps_api_key": "private-test-key"})
+    provider = OlaMapsProvider(api_key=settings.ola_maps_api_key, transport=httpx.MockTransport(handler))
+    url = "/api/v1/places/search?autocomplete=true&q="
+    strict = settings.model_copy(update={"auth_dev_mode": False})
+    with build_api_client(engine, strict, places_provider=provider) as client:
+        assert client.get(url + "lak").status_code == 401
+    with build_api_client(engine, settings, places_provider=provider) as client:
+        headers = _headers("asha")
+        assert client.get(url + "la", headers=headers).status_code == 422
+        guide = client.get("/api/v1/places/guide", headers=headers)
+        assert guide.json()["autocomplete_enabled"]
+        response = client.get(url + "lak", headers=headers)
+        assert response.json()["results"][0]["name"] == "Lake"
+        assert "private-test-key" not in response.text + guide.text
+    assert calls == ["/places/v1/autocomplete"]
+    with Session(engine) as db:
+        assert db.scalar(select(PlaceProviderData)) is None
