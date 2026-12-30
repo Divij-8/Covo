@@ -20,6 +20,7 @@ from app.modules.places.providers.base import (
     ProviderPlace,
 )
 from app.modules.places.providers.fixture import FixturePlacesProvider
+from app.modules.places.providers.geoapify import GeoapifyProvider
 from app.modules.places.providers.guide import Guide
 from app.modules.places.providers.ola_maps import OlaMapsProvider
 
@@ -39,6 +40,13 @@ def create_places_provider(settings: Settings) -> PlacesProvider:
                 status_code=503,
             )
         return FixturePlacesProvider()
+
+    if settings.places_provider == "geoapify" and settings.geoapify_api_key:
+        return GeoapifyProvider(
+            api_key=settings.geoapify_api_key,
+            default_location=settings.places_default_location,
+            timeout_seconds=settings.places_http_timeout_seconds,
+        )
 
     if settings.places_provider == "ola_maps":
         if not settings.ola_maps_api_key:
@@ -64,7 +72,7 @@ def get_places_provider(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> PlacesProvider:
     """FastAPI dependency that resolves the configured provider."""
-    if settings.places_provider == "ola_maps" and not settings.ola_maps_api_key:
+    if settings.places_provider in ("geoapify", "ola_maps") and not settings.live_places_enabled:
         return Guide()
     try:
         return create_places_provider(settings)
@@ -73,6 +81,7 @@ def get_places_provider(
 
 
 __all__ = [
+    "GeoapifyProvider",
     "FixturePlacesProvider",
     "OlaMapsProvider",
     "PlacesProvider",
