@@ -404,7 +404,7 @@ def test_live_suggestions_require_auth_and_never_store_predictions(engine, dev_s
             "structured_formatting": {"main_text": "Lake", "secondary_text": "Hyderabad"},
         }]})
 
-    settings = dev_settings.model_copy(update={"ola_maps_api_key": "private-test-key"})
+    settings = dev_settings.model_copy(update={"places_provider": "ola_maps", "ola_maps_api_key": "private-test-key"})
     provider = OlaMapsProvider(api_key=settings.ola_maps_api_key, transport=httpx.MockTransport(handler))
     url = "/api/v1/places/search?autocomplete=true&q="
     strict = settings.model_copy(update={"auth_dev_mode": False})
