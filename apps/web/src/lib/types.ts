@@ -119,6 +119,7 @@ export interface PlaceSummary {
 }
 
 export interface SearchResponse {
+  autocomplete_enabled?: boolean;
   results: PlaceSummary[];
   count: number;
   provider: string;
