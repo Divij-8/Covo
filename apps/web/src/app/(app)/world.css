@@ -297,8 +297,7 @@
   width: 44px;
   flex-shrink: 0;
 }
-.sky-button.saved,
-.sky-button[aria-pressed="true"] {
+.sky-button.saved {
   color: var(--primary);
 }
 .feature-tools {
