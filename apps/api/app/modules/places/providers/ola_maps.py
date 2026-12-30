@@ -8,6 +8,7 @@ server-side requests and never logged or returned to clients.
 from __future__ import annotations
 
 import logging
+from uuid import uuid4
 from typing import Any
 
 import httpx
@@ -85,6 +86,13 @@ class OlaMapsProvider(PlacesProvider):
         rows = _extract_rows(payload)
         return [self._parse_place(row) for row in rows if _place_id(row)]
 
+    def autocomplete(self, *, query: str, latitude: float, longitude: float) -> list[ProviderPlace]:
+        payload = self._get(
+            "/places/v1/autocomplete",
+            {"input": query, "location": f"{latitude},{longitude}"},
+        )
+        return [self._parse_place(row) for row in _extract_rows(payload) if _place_id(row)][:4]
+
     def details(self, provider_place_id: str) -> ProviderPlace:
         payload = self._get(
             "/places/v1/details/advanced",
@@ -141,6 +149,7 @@ class OlaMapsProvider(PlacesProvider):
     def _client(self) -> httpx.Client:
         return httpx.Client(
             base_url=self._base_url,
+            headers={"X-Request-Id": str(uuid4())},
             timeout=self._timeout,
             transport=self._transport,
         )
@@ -189,19 +198,31 @@ class OlaMapsProvider(PlacesProvider):
                 "The places provider returned an unexpected response.",
                 status_code=502,
             )
+        status = str(payload.get("status", "ok")).lower()
+        if status == "zero_results":
+            return {}
+        if status != "ok":
+            raise PlacesProviderError(
+                "places_provider_error", "The places provider rejected the request."
+            )
         return payload
 
     def _parse_place(self, row: dict[str, Any]) -> ProviderPlace:
         place_id = _place_id(row) or ""
-        name = str(row.get("name") or row.get("formatted_address") or "Unnamed place")
+        labels = row.get("structured_formatting")
+        if not isinstance(labels, dict):
+            labels = {}
         address = _optional_str(
             row.get("formatted_address") or row.get("address") or row.get("short_address")
+            or row.get("description")
         )
+        name = str(row.get("name") or labels.get("main_text") or address or "Unnamed place")
         types = _types(row)
         area = _optional_str(
             row.get("locality")
             or row.get("locality_name")
             or row.get("area")
+            or labels.get("secondary_text")
             or _address_component(row, ("sublocality", "locality", "neighborhood"))
         )
         city = _optional_str(
