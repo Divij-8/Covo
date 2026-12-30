@@ -13,6 +13,21 @@ from app.core.config import get_settings
 def get_engine() -> Engine:
     """Create the SQLAlchemy engine once per process."""
     settings = get_settings()
+    if settings.is_production and "pooler.supabase.com" in settings.database_url:
+        from sqlalchemy import event
+        from sqlalchemy.pool import NullPool
+
+        engine = create_engine(
+            settings.database_url,
+            poolclass=NullPool,
+            connect_args={"prepare_threshold": None},
+        )
+
+        @event.listens_for(engine, "begin")
+        def select_private_schema(connection):
+            connection.exec_driver_sql("SET LOCAL search_path TO covo")
+
+        return engine
     return create_engine(settings.database_url, pool_pre_ping=True, future=True)
 
 
