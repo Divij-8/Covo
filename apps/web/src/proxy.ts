@@ -93,6 +93,7 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(config.url, config.anonKey, {
+    cookieOptions: { secure: process.env.NEXT_PUBLIC_APP_ORIGIN?.startsWith("https://") },
     cookies: {
       getAll() {
         return request.cookies.getAll();
