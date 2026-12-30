@@ -160,7 +160,7 @@ export default function OnboardingPage() {
                 <CreateGroupForm
                   onCreated={(group) => {
                     rememberActiveGroup(group.id);
-                    router.replace("/");
+                    router.replace(`/groups/${group.id}?created=1`);
                   }}
                 />
               </div>
