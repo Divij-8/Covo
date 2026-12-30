@@ -87,6 +87,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       </nav>
       <footer className="wrap credits-link">
         <Link href="/credits">Photo credits</Link>
+        {" · "}
+        <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Powered by Geoapify</a>
+        {" · "}
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+          © OpenStreetMap contributors
+        </a>
       </footer>
     </div>
   );
