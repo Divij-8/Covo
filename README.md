@@ -40,7 +40,7 @@ Anyone with a member link can join until it expires or you revoke it in **Group 
 | [Web app](apps/web) | Next.js · TypeScript · Tailwind CSS · Leaflet | Responsive discovery, maps, shared collections, and outing timelines |
 | [API](apps/api) | FastAPI · SQLAlchemy · Alembic | Membership checks, invitations, votes, RSVPs, and expense splits |
 | [Identity and data](docs/architecture.md) | Supabase Auth · PostgreSQL | Signed sessions and private group records |
-| [Discovery](docs/places-provider.md) | Hyderabad guide · Optional Ola Maps Places APIs | Local recommendations, autocomplete, text search, and place details |
+| [Discovery](docs/places-provider.md) | Hyderabad guide · Optional Geoapify APIs | Local recommendations, autocomplete, text search, and place details |
 | [Delivery](docs/development.md#production) | Vercel · Docker Compose · GitHub Actions | Separate web and API deployments, local development, and automated checks |
 
 **Why separate votes from RSVPs?** A friend can like an idea without committing to the date. Covo uses the people marked *Going* when calculating equal shares. It records contributions in rupees and never moves money.
@@ -49,7 +49,7 @@ Anyone with a member link can join until it expires or you revoke it in **Group 
 
 ## Run locally
 
-Try the isolated demo with Docker Compose. It uses local accounts and sample places, so you can explore without Supabase or an Ola Maps key.
+Try the isolated demo with Docker Compose. It uses local accounts and sample places, so you can explore without Supabase or a Geoapify key.
 
 ```bash
 git clone https://github.com/Divij-8/Covo.git
