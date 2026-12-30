@@ -8,10 +8,11 @@ export const metadata: Metadata = {
 };
 
 interface GroupPageProps {
+  searchParams: Promise<{ created?: string }>;
   params: Promise<{ groupId: string }>;
 }
 
-export default async function GroupSettingsPage({ params }: GroupPageProps) {
+export default async function GroupSettingsPage({ params, searchParams }: GroupPageProps) {
   const { groupId } = await params;
-  return <GroupSettingsClient groupId={groupId} />;
+  return <GroupSettingsClient key={groupId} groupId={groupId} justCreated={(await searchParams).created === "1"} />;
 }
