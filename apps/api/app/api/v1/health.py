@@ -49,7 +49,10 @@ def readiness() -> JSONResponse:
     """Readiness check. Verifies the database connection."""
     try:
         with get_engine().connect() as connection:
-            connection.execute(text("SELECT 1"))
+            if get_settings().is_production:
+                connection.execute(text("SELECT id FROM users LIMIT 0"))
+            else:
+                connection.execute(text("SELECT 1"))
     except SQLAlchemyError:
         logger.warning("Readiness check failed: database unavailable", exc_info=True)
         payload = ReadinessResponse(status="unavailable", checks={"database": "unavailable"})
