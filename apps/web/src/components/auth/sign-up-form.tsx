@@ -123,8 +123,7 @@ export function SignUpForm({ next }: { next?: string }) {
       setSubmitting(false);
       return;
     }
-    router.replace(safeNext ?? "/");
-    router.refresh();
+    router.replace(safeNext ?? "/onboarding");
   }
 
   if (help)
@@ -336,7 +335,7 @@ export function SignUpForm({ next }: { next?: string }) {
 
         <p className="mt-6 border-t border-border/70 pt-5 text-center text-sm text-muted-foreground">
           Already have an account?{" "}
-          <Link
+          <Link prefetch={false}
             href={
               safeNext
                 ? `/sign-in?next=${encodeURIComponent(safeNext)}`
