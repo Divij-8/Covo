@@ -18,7 +18,9 @@ export function getSupabaseBrowserClient(): SupabaseClient | null {
     return null;
   }
   if (!browserClient) {
-    browserClient = createBrowserClient(config.url, config.anonKey);
+    browserClient = createBrowserClient(config.url, config.anonKey, {
+      cookieOptions: { secure: location.protocol === "https:" },
+    });
   }
   return browserClient;
 }
