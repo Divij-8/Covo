@@ -35,6 +35,7 @@ export interface GroupMember {
 }
 
 export interface GroupInvitation {
+  reusable: boolean;
   id: string;
   group_id: string;
   role: MemberRole;
@@ -46,6 +47,7 @@ export interface GroupInvitation {
 }
 
 export interface InvitationCreated {
+  reusable: boolean;
   id: string;
   group_id: string;
   role: MemberRole;
@@ -55,6 +57,7 @@ export interface InvitationCreated {
 }
 
 export interface InvitationPreview {
+  reusable: boolean;
   group_name: string;
   group_description: string | null;
   member_count: number;
