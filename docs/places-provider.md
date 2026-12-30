@@ -102,6 +102,16 @@ a storage-safe provider (for example Geoapify, whose terms allow caching and
 storage under OSM terms) by adding an adapter. The group data and APIs do not
 change.
 
+## Search integration
+
+The [Ola Places reference](https://maps.olakrutrim.com/apidocs) defines three calls used by Covo.
+
+- Discover sends an authenticated suggestion request after at least three characters and a 350 ms pause. The API calls `/places/v1/autocomplete` with a location bias. Guide suggestions remain available during outages.
+- Submitted queries and category searches use `/places/v1/textsearch`. This provides coordinates for the results map.
+- Selecting a new result or saving it uses `/places/v1/details/advanced` with the provider place ID.
+
+Set `OLA_MAPS_API_KEY` as a sensitive Production variable on the API project and redeploy the API. Locally, set it in the root .env and recreate the API container. With no key, the app serves the Hyderabad guide and skips live suggestions. Verify the guide reports `autocomplete_enabled`, then check a suggestion, full search and detail lookup from a signed-in session.
+
 ## Fixtures
 
 The fixture provider (`providers/fixture.py`) is isolated and disabled by
