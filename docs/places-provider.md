@@ -1,22 +1,47 @@
-# Places provider decision and storage rules
+# Places in Covo
 
-This note records the provider choice for Milestone 3 and what we verified
-about storing provider data. It is not legal advice. Check the current terms
-before enabling live data in production.
+## Geoapify setup
 
-## Provider choice
+The API defaults to `PLACES_PROVIDER=geoapify`. Create a key in
+[Geoapify MyProjects](https://myprojects.geoapify.com/) and set `GEOAPIFY_API_KEY`
+as a sensitive Production variable on the API project. Redeploy the API.
+For local use, set the same variable in the root `.env` and run
+`docker compose up -d --build api`. Remove any old `PLACES_PROVIDER=ola_maps` override.
 
-The configured provider is **Ola Maps Places API** (`PLACES_PROVIDER=ola_maps`).
-It fits an India-first app and has a free monthly call allowance.
+Without a key, the Hyderabad guide handles searches and the web client skips live
+autocomplete. The isolated demo continues to use fixtures. The browser never needs
+the key. Keep it out of public environment variables and version control.
 
-The provider sits behind `PlacesProvider`
-(`apps/api/app/modules/places/providers/base.py`). Ola-specific paths, query
-parameters and response parsing live only in
-`apps/api/app/modules/places/providers/ola_maps.py`. Covo's models, APIs and
-group data never use Ola field names. A different provider can replace Ola by
-adding one adapter and changing `PLACES_PROVIDER`.
+| Action | Geoapify API |
+| --- | --- |
+| Type at least three characters and pause for 350 ms | [Address Autocomplete](https://apidocs.geoapify.com/docs/geocoding/address-autocomplete/) |
+| Search by name or resolve a new area for category browsing | [Forward Geocoding](https://apidocs.geoapify.com/docs/geocoding/) |
+| Find cafés, restaurants, viewpoints and other categories within a radius | [Places](https://apidocs.geoapify.com/docs/places/) |
+| Open or save a new result by ID | [Place Details](https://apidocs.geoapify.com/docs/place-details/) |
 
-## What the Ola Maps terms say (checked 2026-12-24)
+Geocoding uses an India filter and a proximity bias. Category queries use a
+circle around the configured Hyderabad center or selected area. GeoJSON points
+are longitude first. A selected area can require an additional geocoding call.
+
+The API keeps suggestions and search results transient. Group saves retain a
+normalized snapshot keyed by provider and place ID. Existing guide saves stay
+accessible. Geoapify search does not supply the photography in Discover.
+Keep the Geoapify and OpenStreetMap credits visible and review the
+[provider terms](https://www.geoapify.com/terms-and-conditions/) when changing usage.
+
+### Verify a deployment
+
+Sign in and check that `/api/v1/places/guide` returns `autocomplete_enabled: true`.
+Search for Charminar, open a suggestion, then search cafés in Banjara Hills.
+Check that the search response identifies `geoapify`, place pins are in the
+expected area and a saved result opens from the correct private group.
+
+## Optional Ola Maps adapter
+
+Only deployments that explicitly select `PLACES_PROVIDER=ola_maps` use Ola.
+The following provider-specific notes apply to that adapter.
+
+### What the Ola Maps terms say (checked 2026-12-24)
 
 Sources:
 
@@ -96,13 +121,7 @@ Ask maps-support@olakrutrim.com or the account manager in writing:
 6. Is a separate written agreement available for a small private-group app in
    India?
 
-Until clear written permission arrives, do not change the default storage and
-photo-proxy settings. If Ola storage rights remain unclear or are refused, use
-a storage-safe provider (for example Geoapify, whose terms allow caching and
-storage under OSM terms) by adding an adapter. The group data and APIs do not
-change.
-
-## Search integration
+### Ola search integration
 
 The [Ola Places reference](https://maps.olakrutrim.com/apidocs) defines three calls used by Covo.
 
@@ -124,6 +143,6 @@ default:
 
 ## Secrets
 
-`OLA_MAPS_API_KEY` is read only by the FastAPI process. It is never sent to the
+The FastAPI process reads the selected provider key. It is never sent to the
 web container or browser, never placed in `NEXT_PUBLIC_*`, never logged, and
 never included in error messages.
