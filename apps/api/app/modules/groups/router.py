@@ -120,7 +120,8 @@ def create_invitation(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> InvitationCreated:
     return service.create_invitation(
-        db, user, group_id, payload.role, payload.expires_in_hours, settings
+        db, user, group_id, payload.role, payload.expires_in_hours, settings,
+        reusable=payload.reusable,
     )
 
 
