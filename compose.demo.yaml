@@ -14,6 +14,7 @@ services:
       PLACES_FIXTURE_ENABLED: "true"
       SUPABASE_URL: ""
       SUPABASE_JWT_SECRET: ""
+      GEOAPIFY_API_KEY: ""
       OLA_MAPS_API_KEY: ""
       SMTP_HOST: ""
       SMTP_PASSWORD: ""
