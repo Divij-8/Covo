@@ -14,7 +14,7 @@ export function NewGroupForm() {
       onCreated={async (group) => {
         setActiveGroup(group.id);
         await refresh();
-        router.push(`/groups/${group.id}`);
+        router.replace(`/groups/${group.id}?created=1`);
       }}
     />
   );
