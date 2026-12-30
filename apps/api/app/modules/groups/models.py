@@ -111,6 +111,7 @@ class GroupInvitation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     __tablename__ = "group_invitations"
     __table_args__ = (
+        CheckConstraint("NOT reusable OR role = 'member'", name="ck_reusable_member"),
         CheckConstraint("role <> 'owner'", name="ck_group_invitations_role_not_owner"),
         CheckConstraint(
             "role IN ('admin', 'member')", name="ck_group_invitations_role_valid"
@@ -134,6 +135,7 @@ class GroupInvitation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     invitee_email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    reusable: Mapped[bool] = mapped_column(default=False, server_default="false")
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
     role: Mapped[MemberRole] = mapped_column(
         str_enum(MemberRole),
