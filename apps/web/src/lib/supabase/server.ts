@@ -15,6 +15,7 @@ export async function createSupabaseServerClient(): Promise<SupabaseClient | nul
   }
   const cookieStore = await cookies();
   return createServerClient(config.url, config.anonKey, {
+    cookieOptions: { secure: process.env.NEXT_PUBLIC_APP_ORIGIN?.startsWith("https://") },
     cookies: {
       getAll() {
         return cookieStore.getAll();
