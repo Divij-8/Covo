@@ -84,11 +84,13 @@ class OwnershipTransfer(BaseModel):
 
 
 class InvitationCreate(BaseModel):
+    reusable: bool = False
     role: InvitableRole = "member"
     expires_in_hours: int | None = Field(default=None, ge=1, le=720)
 
 
 class InvitationCreated(BaseModel):
+    reusable: bool
     id: uuid.UUID
     group_id: uuid.UUID
     role: MemberRole
@@ -98,6 +100,7 @@ class InvitationCreated(BaseModel):
 
 
 class InvitationRead(BaseModel):
+    reusable: bool
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
@@ -111,6 +114,7 @@ class InvitationRead(BaseModel):
 
 
 class InvitationPreview(BaseModel):
+    reusable: bool
     group_name: str
     group_description: str | None
     member_count: int
