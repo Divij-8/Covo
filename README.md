@@ -299,8 +299,7 @@ provider-storage decisions.
 - `/groups/[groupId]` shows group settings: name/description, members and
   roles, invite link creation (copy, WhatsApp, native share), revoke, remove
   member, transfer ownership and leave group.
-- `/invite/[token]` shows a safe preview. Joining requires sign-in and consumes
-  the single-use link.
+- `/invite/[token]` shows a safe preview. Joining requires sign-in. New member links from the app can be shared in a group chat. Admin links work once.
 
 ## API endpoints
 
@@ -321,7 +320,7 @@ All routes are under `/api/v1`. Protected routes need
 | DELETE | `/groups/{group_id}/members/{user_id}` | owner/admin | Remove member with role protections |
 | POST | `/groups/{group_id}/leave` | member (not owner) | Leave group |
 | POST | `/groups/{group_id}/transfer-ownership` | owner | Promote another member to owner |
-| POST | `/groups/{group_id}/invitations` | owner/admin | Create single-use link; raw token returned once |
+| POST | `/groups/{group_id}/invitations` | owner/admin | Create invitation, optionally reusable for members. Raw token returned once |
 | GET | `/groups/{group_id}/invitations` | owner/admin | List invitations (no raw tokens) |
 | POST | `/groups/{group_id}/invitations/{invitation_id}/revoke` | owner/admin | Revoke a pending invitation |
 | GET | `/invitations/{token}/preview` | none | Safe public preview; no member list or emails |
@@ -344,9 +343,8 @@ Errors use one shape:
 - Tokens are 256-bit random values from `secrets.token_urlsafe(32)`.
 - Only the SHA-256 hash is stored. The raw token appears once in the create
   response; the UI shows the link once.
-- Links expire (default 7 days, configurable per link and by environment) and
-  are single-use. Acceptance uses a conditional `UPDATE … RETURNING` so two
-  simultaneous requests cannot both consume a link.
+- Links expire after seven days by default. After creating a group, select **Invite friends** and **Share on WhatsApp**. Anyone with the link can join as a member until expiry or revocation, even if it was forwarded. Revoke it in group settings when everyone has joined. Revocation preserves existing memberships.
+- The app requests `reusable: true` for member links. Older links, API requests without the flag and admin invites are single-use.
 - Owners and admins can create and revoke links; invite roles are `member` or
   `admin`, never `owner`.
 - Revoked, expired, used and unknown links are rejected with clear errors.
@@ -431,9 +429,9 @@ Implemented:
   and display-name update.
 - Private groups: create, list, details, update, members, leave, remove member,
   transfer ownership, strict role checks and group isolation.
-- Invitations: secure token generation, hashed storage, expiry, single-use
+- Invitations: secure token generation, hashed storage, expiry, reusable member links, single-use admin links,
   atomic acceptance, revocation, safe preview and authenticated join flow.
-- Migrations `0001_initial_core`, `0002_membership_hardening`, `0003_places`, `0004_collections`, `0005_outings` and `0006_login_notices`.
+- Migrations `0001_initial_core`, `0002_membership_hardening`, `0003_places`, `0004_collections`, `0005_outings`, `0006_login_notices` and `0007_reusable_invites`.
 - Docker Compose for Postgres/PostGIS, Redis, API and web.
 
 Not implemented yet:
