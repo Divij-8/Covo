@@ -227,3 +227,36 @@ def test_ola_adapter_parses_json_payload_independently() -> None:
     # Keep json imported for clarity when reading fixture payloads in future tests.
     payload = json.loads('{"results": []}')
     assert payload == {"results": []}
+
+
+def test_ola_suggestions_use_structured_labels_and_location():
+    from uuid import UUID
+
+    def handler(request):
+        assert request.url.path == "/places/v1/autocomplete"
+        assert UUID(request.headers["X-Request-Id"]).version == 4
+        assert request.url.params["input"] == "Chai"
+        assert request.url.params["location"] == "17.385,78.4867"
+        return httpx.Response(200, json={"status": "ok", "predictions": [{
+            "place_id": "ola-platform:abc", "description": "Chai House, Hyderabad",
+            "structured_formatting": {"main_text": "Chai House", "secondary_text": "Hyderabad"},
+            "types": ["amenity:cafe"]
+        }]})
+
+    provider = OlaMapsProvider(api_key="test-key", transport=httpx.MockTransport(handler))
+    [row] = provider.autocomplete(query="Chai", latitude=17.385, longitude=78.4867)
+    assert (row.name, row.area, row.provider_place_id) == ("Chai House", "Hyderabad", "ola-platform:abc")
+    assert row.category == DiscoveryCategory.CAFES
+
+
+def test_ola_status_errors_are_not_empty_results():
+    def response(status):
+        return OlaMapsProvider(api_key="test-key", transport=httpx.MockTransport(
+            lambda _: httpx.Response(200, json={"status": status, "error_message": "test-key"})
+        ))
+
+    args = dict(query="Chai", latitude=17.385, longitude=78.4867)
+    assert response("ZERO_RESULTS").autocomplete(**args) == []
+    with pytest.raises(PlacesProviderError) as error:
+        response("REQUEST_DENIED").autocomplete(**args)
+    assert "test-key" not in str(error.value)
