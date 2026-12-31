@@ -103,3 +103,32 @@ def test_errors_do_not_disclose_credentials(status, expected):
         provider.details("missing")
     assert error.value.status_code == expected
     assert "secret-test-key" not in str(error.value)
+
+
+def test_nearby_is_private_and_centered_on_requested_position(engine, dev_settings):
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.params)
+        return httpx.Response(200, json={"features": [_feature("chai", "Chai", [78.4, 17.4])]})
+
+    provider = GeoapifyProvider(api_key="test", transport=httpx.MockTransport(handler))
+    path = "/api/v1/places/nearby"
+    body = {"lat": 17.40123, "lng": 78.45678, "mood": "eat"}
+    auth = {"X-Dev-Auth-Subject": "owner"}
+    locked = dev_settings.model_copy(update={"auth_dev_mode": False})
+    with build_api_client(engine, locked, places_provider=provider) as c:
+        assert c.post(path, json=body).status_code == 401
+    with build_api_client(engine, dev_settings, places_provider=provider) as c:
+        assert c.post(path, json={**body, "lat": 92}, headers=auth).status_code == 422
+        assert not calls
+        r = c.post(path, json=body, headers=auth)
+        assert r.headers["cache-control"] == "no-store, private"
+        assert r.json()["results"][0]["category"] == "cafes"
+        assert calls[0]["filter"] == "circle:78.457,17.401,5000"
+        assert "catering.cafe" in calls[0]["categories"]
+        assert "leisure.park" not in calls[0]["categories"]
+        r = c.post(path, json={"lat": 17.36, "lng": 78.47, "mood": "explore"}, headers=auth)
+        assert r.status_code == 200
+        assert calls[1]["bias"] == "proximity:78.47,17.36"
+        assert "leisure.park" in calls[1]["categories"]
