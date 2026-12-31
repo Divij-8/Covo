@@ -168,6 +168,20 @@ class GeoapifyProvider(PlacesProvider):
     def autocomplete(self, *, query, latitude, longitude):
         return self._geocode(query, latitude, longitude, suggest=True, limit=4)
 
+    def nearby(self, *, latitude, longitude, radius_m, mood):
+        categories = {
+            "all": tuple(_CATEGORIES),
+            "eat": (Cat.CAFES, Cat.FOOD),
+            "ride": (Cat.RIDE_DESTINATIONS, Cat.VIEWPOINTS),
+            "explore": (Cat.ACTIVITIES, Cat.HIDDEN_GEMS, Cat.VIEWPOINTS),
+        }[mood]
+        return self._fetch("/v2/places", {
+            "categories": ",".join(_CATEGORIES[c] for c in categories),
+            "limit": 48,
+            "filter": f"circle:{longitude},{latitude},{radius_m}",
+            "bias": f"proximity:{longitude},{latitude}",
+        })
+
     def search(self, *, query, category, location, latitude, longitude, radius_m):
         query = query.strip()
         keyword = _KEYWORDS.get(query.casefold().replace("é", "e"))
