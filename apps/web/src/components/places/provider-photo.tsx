@@ -1,6 +1,8 @@
 "use client";
 
-import { ImageIcon } from "lucide-react";
+import { useGooglePhoto } from "./google-place";
+import { art } from "@/lib/adventures";
+import type { DiscoveryCategory } from "@/lib/types";
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth/auth-provider";
@@ -8,6 +10,8 @@ import { apiFetchBlob } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 interface ProviderPhotoProps {
+  showCaption?: boolean;
+  category: DiscoveryCategory;
   provider: string;
   photoRef: string | null | undefined;
   alt: string;
@@ -15,21 +19,25 @@ interface ProviderPhotoProps {
 }
 
 /**
- * Loads provider photos through the authenticated server endpoint.
- * No provider key is exposed to the browser and no photo is cached.
+ * Prefer a live Google photo or Commons thumbnail, then authenticated provider
+ * photos. Bundled artwork keeps every category covered offline.
  */
 export function ProviderPhoto({
+  showCaption = false,
+  category,
   provider,
   photoRef,
   alt,
   className,
 }: ProviderPhotoProps) {
   const { getAccessToken } = useAuth();
-  const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [blob, setBlob] = useState<{ ref: string; url: string }>();
+  const [failed, setFailed] = useState<string>();
+  const commons = commonsUrl(photoRef);
+  const google = useGooglePhoto();
 
   useEffect(() => {
-    if (!photoRef || provider === "guide") return;
+    if (!photoRef || provider === "guide" || commons) return;
     let active = true;
     let objectUrl: string | null = null;
     const ref = photoRef;
@@ -46,10 +54,10 @@ export function ProviderPhoto({
         );
         if (!active) return;
         objectUrl = URL.createObjectURL(blob);
-        setUrl(objectUrl);
-        setFailed(false);
+        setBlob({ ref, url: objectUrl });
+        setFailed(undefined);
       } catch {
-        if (active) setFailed(true);
+        if (active) setFailed(ref);
       }
     }
 
@@ -58,35 +66,76 @@ export function ProviderPhoto({
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [getAccessToken, photoRef, provider]);
+  }, [getAccessToken, photoRef, provider, commons]);
 
-  if (provider === "guide" && photoRef && /^[a-z]+$/.test(photoRef))
+  const alternate = {
+    food: "evening",
+    cafes: "coffee",
+    activities: "bowling",
+    viewpoints: "horizon",
+    ride_destinations: "lake",
+    hidden_gems: "city",
+  };
+  const variant =
+    Array.from(alt).reduce((sum, c) => sum + c.charCodeAt(0), 0) % 2;
+  const bundled =
+    provider === "guide" && photoRef && /^[a-z]+$/.test(photoRef)
+      ? photoRef
+      : variant
+        ? alternate[category]
+        : art[category];
+  const candidate =
+    google || commons || (blob?.ref === photoRef ? blob?.url : null);
+  const source = candidate !== failed ? candidate : null;
+  if (!source) {
     return (
       <div
-        className={cn("bg-cover bg-center", className)}
+        className={cn("flex items-end bg-cover bg-center", className)}
         role="img"
-        aria-label="Guide photograph"
-        style={{ backgroundImage: "url(/photos/" + photoRef + ".webp)" }}
-      />
-    );
-  if (!photoRef || failed || !url) {
-    return (
-      <div
-        className={cn(
-          "flex items-center justify-center bg-gradient-to-br from-muted to-secondary text-muted-foreground",
-          className,
-        )}
-        role="img"
-        aria-label={`${alt} (photo not available)`}
+        aria-label="Illustrative photograph"
+        style={{ backgroundImage: "url(/photos/" + bundled + ".webp)" }}
       >
-        <ImageIcon className="size-6 opacity-60" aria-hidden="true" />
+        {showCaption && (
+          <span className="m-3 rounded-full bg-black/70 px-3 py-1 text-xs text-white">
+            Illustrative photo
+          </span>
+        )}
       </div>
     );
   }
-
   return (
     // Blob URLs from authenticated fetches cannot use next/image.
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={url} alt={alt} className={cn("object-cover", className)} />
+    <img
+      src={source}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(source)}
+      alt={alt}
+      className={cn("object-cover", className)}
+    />
+  );
+}
+
+function commonsUrl(ref?: string | null) {
+  return ref &&
+    /^https:\/\/(upload|thumb)\.wikimedia\.org\/wikipedia\/commons\//.test(ref)
+    ? ref
+    : null;
+}
+
+export function PhotoCredit({ photoRef }: { photoRef?: string | null }) {
+  const url = commonsUrl(photoRef);
+  if (!url) return null;
+  const file = url.split("/").at(url.includes("/commons/thumb/") ? -2 : -1);
+  return (
+    <a
+      className="text-xs text-muted-foreground underline underline-offset-2"
+      target="_blank"
+      rel="noreferrer"
+      href={"https://commons.wikimedia.org/wiki/File:" + file}
+    >
+      Photo credits · Wikimedia Commons
+    </a>
   );
 }

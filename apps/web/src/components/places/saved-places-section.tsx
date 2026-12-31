@@ -8,7 +8,9 @@ import { EmptyState } from "@/components/empty-state";
 import { useCrew, type Crew } from "@/components/outings/use-crew";
 import { getCategory } from "@/lib/categories";
 import { getErrorMessage } from "@/lib/api-client";
-import { art, type Mark } from "@/lib/adventures";
+import { GooglePlace } from "./google-place";
+import { ProviderPhoto, PhotoCredit } from "./provider-photo";
+import { type Mark } from "@/lib/adventures";
 import { placeDisplayName } from "@/lib/places";
 import type { SavedPlaceRead } from "@/lib/types";
 import { CollectionBar } from "./collection-bar";
@@ -26,10 +28,12 @@ function SavedCard({
   crew,
   place,
   filtered,
+  map,
 }: {
   crew: Crew;
   place: SavedPlaceRead;
   filtered: boolean;
+  map: boolean;
 }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,7 +41,7 @@ function SavedCard({
     id = place.place_id;
   const marks = crew.marks.filter((m) => m.place_id === id);
   const mine = marks.find((m) => m.user_id === crew.me);
-  const photo = p?.provider === "guide" ? p.photo_refs[0] : art[place.category];
+  const photo = p?.photo_refs[0];
   async function update(data?: Partial<Mark>) {
     setBusy(true);
     setError("");
@@ -56,30 +60,40 @@ function SavedCard({
   return (
     <article className="panel story-card">
       <fieldset disabled={busy} className="min-w-0 space-y-4">
-        <div
-          className="story-cover"
-          style={{ backgroundImage: "url(/photos/" + photo + ".webp)" }}
-        >
-          <Link href={"/places/" + id} className="min-w-0 flex-1">
-            <span className="eyebrow">
-              {getCategory(place.category)?.label}
-            </span>
-            <h3 className="font-display text-xl leading-tight font-semibold">
-              {placeDisplayName(place)}
-            </h3>
-            <span className="text-xs text-muted-foreground">
-              {p?.area ?? p?.address}
-            </span>
-          </Link>
-          <button
-            aria-label="Personal bookmark"
-            aria-pressed={!!mine?.favorite}
-            onClick={() => void update({ favorite: !mine?.favorite })}
-            className="p-1 text-primary"
-          >
-            <Heart fill={mine?.favorite ? "currentColor" : "none"} size={20} />
-          </button>
-        </div>
+        <GooglePlace place={p} map={map}>
+          <div className="story-cover overflow-hidden">
+            <ProviderPhoto
+              category={place.category}
+              provider={p?.provider ?? ""}
+              photoRef={photo}
+              alt={placeDisplayName(place)}
+              className="absolute inset-0 -z-2 size-full"
+            />
+            <Link href={"/places/" + id} className="min-w-0 flex-1">
+              <span className="eyebrow">
+                {getCategory(place.category)?.label}
+              </span>
+              <h3 className="font-display text-xl leading-tight font-semibold">
+                {placeDisplayName(place)}
+              </h3>
+              <span className="text-xs text-muted-foreground">
+                {p?.area ?? p?.address}
+              </span>
+            </Link>
+            <button
+              aria-label="Personal bookmark"
+              aria-pressed={!!mine?.favorite}
+              onClick={() => void update({ favorite: !mine?.favorite })}
+              className="p-1 text-primary"
+            >
+              <Heart
+                fill={mine?.favorite ? "currentColor" : "none"}
+                size={20}
+              />
+            </button>
+          </div>
+        </GooglePlace>
+        <PhotoCredit photoRef={photo} />
         <div className="flex flex-wrap gap-2">
           <Button size="sm" asChild>
             <Link href={"/outings?new=plan&place=" + id}>Plan outing</Link>
@@ -275,6 +289,7 @@ export function SavedPlacesSection() {
                       key={p.place_id}
                       place={p}
                       filtered={filtered}
+                      map={map}
                     />
                   ))}
                 </div>

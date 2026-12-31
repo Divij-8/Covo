@@ -318,6 +318,7 @@ export function PlacesExplorer({
                 <PlaceCard
                   key={`${place.provider}:${place.provider_place_id}`}
                   place={place}
+                  map={map}
                 />
               ))}
             </div>

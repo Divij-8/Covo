@@ -14,9 +14,10 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth/auth-provider";
 import { EmptyState } from "@/components/empty-state";
+import { GooglePlace } from "./google-place";
 import { PinMap } from "./pin-map";
 import { PlanActions } from "./plan-actions";
-import { ProviderPhoto } from "@/components/places/provider-photo";
+import { ProviderPhoto, PhotoCredit } from "@/components/places/provider-photo";
 import { SavePlaceButton } from "@/components/places/save-place-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ export function PlaceDetailView({
   providerPlaceId,
 }: PlaceDetailViewProps) {
   const { getAccessToken } = useAuth();
+  const [map, setMap] = useState(false);
   const [view, setView] = useState<PlaceView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -198,7 +200,7 @@ export function PlaceDetailView({
             </p>
           ) : null}
         </div>
-        {rating ? (
+        {rating && data?.attribution.is_fixture ? (
           <div className="inline-flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-2.5 text-sm font-semibold">
             <Star
               className="size-4 fill-current text-primary"
@@ -224,39 +226,36 @@ export function PlaceDetailView({
 
       <div className="mt-8 grid gap-5 lg:grid-cols-[1.35fr_1fr]">
         <div className="space-y-5">
-          <Card className="overflow-hidden">
-            {data?.photo_refs.length ? (
-              <div className="grid gap-1.5 p-1.5 sm:grid-cols-2">
-                {data.photo_refs.slice(0, 4).map((ref, index) => (
-                  <ProviderPhoto
-                    key={`${ref}-${index}`}
-                    provider={data.provider}
-                    photoRef={ref}
-                    alt={`Photo ${index + 1} of ${data.name}`}
-                    className={`w-full rounded-[1.3rem] ${
-                      index === 0 ? "h-56 sm:col-span-2" : "h-36"
-                    }`}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div
-                className={`flex h-56 items-center justify-center bg-gradient-to-br ${
-                  category?.theme.surface ?? "from-muted to-secondary"
-                }`}
-              >
-                <Icon
-                  className={`size-12 ${category?.theme.ink ?? "text-muted-foreground"}`}
-                  aria-hidden="true"
+          <Card className="overflow-hidden p-2">
+            <GooglePlace place={data} map={map}>
+              {data?.photo_refs.length ? (
+                <div className="grid gap-1.5 p-1.5 sm:grid-cols-2">
+                  {data.photo_refs.slice(0, 4).map((ref, index) => (
+                    <ProviderPhoto
+                      showCaption
+                      category={view.category}
+                      key={`${ref}-${index}`}
+                      provider={data.provider}
+                      photoRef={ref}
+                      alt={`Photo ${index + 1} of ${data.name}`}
+                      className={`w-full rounded-[1.3rem] ${
+                        index === 0 ? "h-56 sm:col-span-2" : "h-36"
+                      }`}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <ProviderPhoto
+                  showCaption
+                  category={view.category}
+                  provider={data?.provider ?? ""}
+                  photoRef={null}
+                  alt={data?.name ?? "Illustration"}
+                  className="h-56 w-full"
                 />
-              </div>
-            )}
-            {data && data.provider !== "guide" && data.photo_refs.length > 0 ? (
-              <p className="px-5 py-3 text-[0.68rem] text-muted-foreground">
-                Photos load on demand and are not cached. If a photo does not
-                appear, the provider does not allow display for this key.
-              </p>
-            ) : null}
+              )}
+            </GooglePlace>
+            <PhotoCredit photoRef={data?.photo_refs[0]} />
           </Card>
 
           <Card className="p-5 sm:p-6">
@@ -265,7 +264,15 @@ export function PlaceDetailView({
             </h2>
             {data && coordinates ? (
               <>
-                <PinMap pins={[data]} />
+                <Button
+                  className="my-3"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setMap(!map)}
+                >
+                  {map ? "Hide map" : "Show map"}
+                </Button>
+                {map && <PinMap pins={[data]} />}
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                   <p className="font-mono text-xs text-muted-foreground">
                     {coordinates}
@@ -320,7 +327,16 @@ export function PlaceDetailView({
             </div>
           </Card>
 
-          {data?.provider === "guide" ? (
+          {data?.provider === "wikipedia" ? (
+            <a
+              className="text-sm underline"
+              href={"https://en.wikipedia.org/?curid=" + data.provider_place_id}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Read about {data.name} on Wikipedia
+            </a>
+          ) : data?.provider === "guide" ? (
             <p className="text-sm text-muted-foreground">
               {data.attribution.text}. Verify the exact address and hours before
               leaving.
