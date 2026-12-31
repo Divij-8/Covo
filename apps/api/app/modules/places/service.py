@@ -25,7 +25,10 @@ from app.modules.places.models import (
     PlaceProviderData,
 )
 from app.modules.places.providers import (
-    GeoapifyProvider, Guide, OlaMapsProvider, provider_error_to_app_error,
+    GeoapifyProvider,
+    Guide,
+    OlaMapsProvider,
+    provider_error_to_app_error,
 )
 from app.modules.places.providers.base import (
     PlacesProvider,
@@ -33,6 +36,7 @@ from app.modules.places.providers.base import (
     ProviderPhoto,
     ProviderPlace,
 )
+from app.modules.places.providers.wikipedia import Wikipedia
 from app.modules.places.schemas import (
     AttributionRead,
     NearbyRequest,
@@ -59,9 +63,12 @@ def _provider_snapshot(
     provider: PlacesProvider, data: PlaceProviderData
 ) -> ProviderDetailsRead:
     # A saved snapshot retains its own attribution when the active provider changes.
-    source = {"guide": Guide, "geoapify": GeoapifyProvider, "ola_maps": OlaMapsProvider}.get(
-        data.provider
-    )
+    source = {
+        "wikipedia": Wikipedia,
+        "guide": Guide,
+        "geoapify": GeoapifyProvider,
+        "ola_maps": OlaMapsProvider,
+    }.get(data.provider)
     return ProviderDetailsRead(
         provider=data.provider,
         provider_place_id=data.provider_place_id,
@@ -243,6 +250,11 @@ def search_places(
                             category, cleaned_location)
 
 
+def trending_places(db: Session, settings: Settings) -> SearchResponse:
+    provider = Wikipedia()
+    return _search_response(db, provider, provider.trending(), settings, "", None, "Hyderabad")
+
+
 def nearby_places(db: Session, provider: PlacesProvider, request: NearbyRequest,
                   settings: Settings) -> SearchResponse:
     if not isinstance(provider, GeoapifyProvider):
@@ -284,6 +296,7 @@ def _search_response(
             longitude=item.longitude,
             rating=item.rating,
             rating_count=item.rating_count,
+            weekly_growth=item.metadata.get("weekly_growth"),
             photo_ref=item.photo_refs[0] if item.photo_refs else None,
             is_fixture=provider.is_fixture,
             attribution=_attribution(provider),
@@ -312,6 +325,8 @@ def lookup_place(
     provider_place_id: str,
 ) -> PlaceView:
     """Return a live provider detail view, or the stored snapshot if known."""
+    if provider_name == "wikipedia":
+        provider = Wikipedia()
     if provider_name == "guide":
         provider = Guide()
     if provider_name != provider.name:
@@ -431,6 +446,8 @@ def save_place(
     provider: PlacesProvider,
 ) -> SavedPlaceRead:
     require_membership(db, group_id, user.id)
+    if payload.provider == "wikipedia":
+        provider = Wikipedia()
     if payload.provider == "guide":
         provider = Guide()
     place = _resolve_place_for_save(db, user, payload, provider)

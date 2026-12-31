@@ -54,6 +54,7 @@ class PlaceSummary(BaseModel):
     longitude: float | None
     rating: float | None
     rating_count: int | None
+    weekly_growth: int | None = None
     photo_ref: str | None
     is_fixture: bool
     attribution: AttributionRead

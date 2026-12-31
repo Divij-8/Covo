@@ -49,6 +49,15 @@ def google(
     )
 
 
+@places_router.get("/trending")
+def trending(
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> SearchResponse:
+    return service.trending_places(db, settings)
+
+
 @places_router.get("/guide")
 def guide(
     user: Annotated[User, Depends(get_current_user)],
