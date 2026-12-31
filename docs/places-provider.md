@@ -146,3 +146,17 @@ default:
 The FastAPI process reads the selected provider key. It is never sent to the
 web container or browser, never placed in `NEXT_PUBLIC_*`, never logged, and
 never included in error messages.
+
+## Discover nearby
+
+Discover uses the authenticated `POST /api/v1/places/nearby` endpoint. With
+location permission, the browser rounds coordinates to three decimals before
+sending them in the request body. The API sends that center to Geoapify for
+a proximity-biased circle search. Covo does not save the center or share it
+with the group. Without permission, Discover uses central Hyderabad.
+
+Each request retrieves up to 48 places. The browser mixes categories and shows
+eight cards at a time. **Show more places** uses the same response. **Search
+wider** expands the radius from 5 to 20 km, or from 30 to 50 km for rides.
+Distances are approximate straight-line distances. Empty or failed searches
+show the labeled guide fallback.
