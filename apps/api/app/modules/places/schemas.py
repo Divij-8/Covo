@@ -6,7 +6,7 @@ metadata) from provider-sourced data (nested under ``provider_data``).
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -57,6 +57,13 @@ class PlaceSummary(BaseModel):
     photo_ref: str | None
     is_fixture: bool
     attribution: AttributionRead
+
+
+class NearbyRequest(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    mood: Literal["all", "eat", "ride", "explore"] = "all"
+    radius_m: int = Field(default=5000, ge=500, le=50000)
 
 
 class SearchResponse(BaseModel):
