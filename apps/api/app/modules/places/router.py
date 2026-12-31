@@ -14,6 +14,7 @@ from app.core.database import get_db
 from app.modules.places import service
 from app.modules.places.models import DiscoveryCategory
 from app.modules.places.providers import Guide, PlacesProvider, get_places_provider
+from app.modules.places.providers.google import google_info
 from app.modules.places.schemas import (
     NearbyRequest,
     PlaceView,
@@ -25,6 +26,27 @@ from app.modules.users.models import User
 
 places_router = APIRouter(prefix="/places", tags=["places"])
 group_places_router = APIRouter(prefix="/groups", tags=["places"])
+
+
+@places_router.get("/google")
+def google(
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    provider: Annotated[PlacesProvider, Depends(get_places_provider)],
+    provider_name: Annotated[str, Query(alias="provider", max_length=32, min_length=1)],
+    provider_place_id: Annotated[str, Query(max_length=255, min_length=1)],
+):
+    if not settings.google_places_api_key or provider_name == "fixture":
+        return None
+    view = service.lookup_place(
+        db, provider, provider_name=provider_name, provider_place_id=provider_place_id
+    )
+    if not view.provider_data:
+        return None
+    return google_info(
+        view.provider_data, settings.google_places_api_key, settings.places_http_timeout_seconds
+    )
 
 
 @places_router.get("/guide")

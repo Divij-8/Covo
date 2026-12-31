@@ -67,6 +67,7 @@ class NearbyRequest(BaseModel):
 
 
 class SearchResponse(BaseModel):
+    google_enabled: bool = False
     autocomplete_enabled: bool = False
     results: list[PlaceSummary]
     count: int

@@ -292,6 +292,7 @@ def _search_response(
     ]
     return SearchResponse(
         autocomplete_enabled=settings.live_places_enabled,
+        google_enabled=bool(settings.google_places_api_key),
         results=results,
         count=len(results),
         provider=provider.name,
