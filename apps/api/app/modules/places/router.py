@@ -15,6 +15,7 @@ from app.modules.places import service
 from app.modules.places.models import DiscoveryCategory
 from app.modules.places.providers import Guide, PlacesProvider, get_places_provider
 from app.modules.places.schemas import (
+    NearbyRequest,
     PlaceView,
     SavedPlaceRead,
     SavePlaceRequest,
@@ -71,6 +72,17 @@ def search_places(
         radius_m=radius_m,
         settings=settings,
     )
+
+
+@places_router.post("/nearby")
+def nearby(
+    request: NearbyRequest,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    provider: Annotated[PlacesProvider, Depends(get_places_provider)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> SearchResponse:
+    return service.nearby_places(db, provider, request, settings)
 
 
 @places_router.get("/lookup", response_model=PlaceView)
