@@ -30,14 +30,8 @@ import { placeDetailHref } from "@/lib/places";
 import { getErrorMessage } from "@/lib/api-client";
 import { rankGuide, estimates } from "@/lib/adventures";
 import type { PlaceSummary } from "@/lib/types";
-const scenery = {
-  food: ["food", "evening"],
-  cafes: ["coffee", "cafe"],
-  activities: ["bowling", "city"],
-  viewpoints: ["horizon", "lake"],
-  ride_destinations: ["road", "lake"],
-  hidden_gems: ["fort", "city"],
-};
+import { ProviderPhoto } from "../places/provider-photo";
+import { GooglePlace } from "../places/google-place";
 const modes = [
   ["Let’s Eat", "Cafés & restaurants", Utensils],
   ["Let’s Ride", "Scenic routes", Bike],
@@ -84,7 +78,6 @@ export function Home() {
     0,
     8,
   );
-  const photoCounts = new Map<string, number>();
   const local = nearby.position?.local;
   const locationLabel = local ? "your location" : "central Hyderabad";
   const next = crew.plans
@@ -317,50 +310,50 @@ export function Home() {
           )}
           <div className="pick-grid">
             {cards.map((p, i) => {
-              const index = photoCounts.get(p.category) ?? 0;
-              photoCounts.set(p.category, index + 1);
-              const photo = live ? scenery[p.category][index % 2] : p.photo_ref;
               const distance =
                 live && local && nearby.position
                   ? distanceFrom(nearby.position.center, p)
                   : null;
-              const saved = crew.saved.some(
+              const saved = crew.saved.find(
                 (s) =>
                   s.provider_data?.provider === p.provider &&
                   s.provider_data.provider_place_id === p.provider_place_id,
               );
               return (
                 <article key={p.provider_place_id} className="relative min-w-0">
-                  <Link href={placeDetailHref(p)} className="group block">
-                    <div className="pick-photo">
-                      <div
-                        className="absolute inset-0 bg-cover bg-center transition duration-500 group-hover:scale-105"
-                        style={{
-                          backgroundImage: "url(/photos/" + photo + ".webp)",
-                        }}
-                      />
-                      <span className="pick-tag">
-                        {map ? i + 1 + ". " : ""}
-                        {getCategory(p.category)?.label}
-                      </span>
-                    </div>
-                    <h3 className="mt-3 line-clamp-2 break-words font-display text-lg leading-tight font-semibold tracking-tight sm:text-[1.3rem]">
-                      {p.name}
-                    </h3>
-                    <p className="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground sm:text-sm">
-                      <MapPin size={14} className="shrink-0" />
-                      {distance !== null && (
-                        <strong className="shrink-0">
-                          {distance < 0.1
-                            ? "<100 m"
-                            : distance.toFixed(1) + " km"}
-                        </strong>
-                      )}
-                      <span className="truncate">
-                        {p.area || p.city || p.address}
-                      </span>
-                    </p>
-                  </Link>
+                  <GooglePlace place={p} map={map}>
+                    <Link href={placeDetailHref(p)} className="group block">
+                      <div className="pick-photo">
+                        <ProviderPhoto
+                          category={p.category}
+                          provider={p.provider}
+                          photoRef={p.photo_ref}
+                          alt={p.name}
+                          className="absolute inset-0 size-full transition duration-500 group-hover:scale-105"
+                        />
+                        <span className="pick-tag">
+                          {map ? i + 1 + ". " : ""}
+                          {getCategory(p.category)?.label}
+                        </span>
+                      </div>
+                      <h3 className="mt-3 line-clamp-2 break-words font-display text-lg leading-tight font-semibold tracking-tight sm:text-[1.3rem]">
+                        {p.name}
+                      </h3>
+                      <p className="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground sm:text-sm">
+                        <MapPin size={14} className="shrink-0" />
+                        {distance !== null && (
+                          <strong className="shrink-0">
+                            {distance < 0.1
+                              ? "<100 m"
+                              : distance.toFixed(1) + " km"}
+                          </strong>
+                        )}
+                        <span className="truncate">
+                          {p.area || p.city || p.address}
+                        </span>
+                      </p>
+                    </Link>
+                  </GooglePlace>
                   {saved ? (
                     <Link
                       href="/places#saved"
@@ -400,10 +393,10 @@ export function Home() {
           <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">
               {live
-                ? "Geoapify · © OpenStreetMap contributors · Illustrative photos"
+                ? "Geoapify · © OpenStreetMap contributors · Includes illustrative photos"
                 : nearby.loading
                   ? ""
-                  : "Covo guide · Representative photos and approximate locations"}
+                  : "Covo guide · Includes illustrative photos and approximate locations"}
             </p>
             <Link
               className="flex items-center gap-2 text-sm font-bold text-primary"
