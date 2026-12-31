@@ -32,6 +32,7 @@ import { rankGuide, estimates } from "@/lib/adventures";
 import type { PlaceSummary } from "@/lib/types";
 import { ProviderPhoto } from "../places/provider-photo";
 import { GooglePlace } from "../places/google-place";
+import { Trending } from "./trending";
 const modes = [
   ["Let’s Eat", "Cafés & restaurants", Utensils],
   ["Let’s Ride", "Scenic routes", Bike],
@@ -406,6 +407,7 @@ export function Home() {
             </Link>
           </div>
         </section>
+        {(mode === -1 || mode === 2) && <Trending map={map} />}
         <Link
           className="upcoming mt-9 flex items-center justify-between gap-3 rounded-2xl p-6 text-white sm:p-9"
           href="/outings"
