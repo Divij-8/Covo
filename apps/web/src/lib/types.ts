@@ -114,11 +114,13 @@ export interface PlaceSummary {
   rating: number | null;
   rating_count: number | null;
   photo_ref: string | null;
+  weekly_growth?: number | null;
   is_fixture: boolean;
   attribution: AttributionRead;
 }
 
 export interface SearchResponse {
+  google_enabled?: boolean;
   autocomplete_enabled?: boolean;
   results: PlaceSummary[];
   count: number;
