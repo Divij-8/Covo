@@ -35,6 +35,7 @@ from app.modules.places.providers.base import (
 )
 from app.modules.places.schemas import (
     AttributionRead,
+    NearbyRequest,
     PlaceSummary,
     PlaceView,
     ProviderDetailsRead,
@@ -238,6 +239,26 @@ def search_places(
     if category is not None:
         provider_results = [item for item in provider_results if item.category is category]
 
+    return _search_response(db, provider, provider_results, settings, cleaned_query,
+                            category, cleaned_location)
+
+
+def nearby_places(db: Session, provider: PlacesProvider, request: NearbyRequest,
+                  settings: Settings) -> SearchResponse:
+    if not isinstance(provider, GeoapifyProvider):
+        raise AppError(503, "places_provider_unavailable", "Nearby search is unavailable.")
+    places = _call_provider(
+        provider.nearby, latitude=round(request.lat, 3), longitude=round(request.lng, 3),
+        radius_m=request.radius_m, mood=request.mood,
+    )
+    return _search_response(db, provider, places, settings, "", None, "Nearby")
+
+
+def _search_response(
+    db: Session, provider: PlacesProvider, provider_results: list[ProviderPlace],
+    settings: Settings, cleaned_query: str, category: DiscoveryCategory | None,
+    cleaned_location: str,
+) -> SearchResponse:
     internal_ids: dict[str, uuid.UUID] = {}
     external_ids = [item.provider_place_id for item in provider_results]
     if external_ids:
