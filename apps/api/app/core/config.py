@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     # Places discovery. Provider keys are server-side only.
     places_provider: Literal["geoapify", "ola_maps", "fixture", "none"] = "geoapify"
     geoapify_api_key: str | None = None
+    google_places_api_key: str | None = None
     ola_maps_api_key: str | None = None
     ola_maps_base_url: str = "https://api.olamaps.io"
     places_fixture_enabled: bool = False
@@ -72,6 +73,7 @@ class Settings(BaseSettings):
         "supabase_jwt_secret",
         "redis_url",
         "geoapify_api_key",
+        "google_places_api_key",
         "ola_maps_api_key",
         mode="before",
     )

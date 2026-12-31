@@ -15,6 +15,7 @@ services:
       SUPABASE_URL: ""
       SUPABASE_JWT_SECRET: ""
       GEOAPIFY_API_KEY: ""
+      GOOGLE_PLACES_API_KEY: ""
       OLA_MAPS_API_KEY: ""
       SMTP_HOST: ""
       SMTP_PASSWORD: ""
