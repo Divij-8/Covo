@@ -1,5 +1,38 @@
 # Places in Covo
 
+## Google Maps ratings and venue photos
+
+Enable [Places API (New)](https://developers.google.com/maps/documentation/places/web-service/cloud-setup)
+on a billing-enabled Google Cloud project. Restrict a server key to this API,
+set usage quotas, and add `GOOGLE_PLACES_API_KEY` as a sensitive variable on
+the API project. Redeploy the API and web changes. Locally, set it in the root
+`.env` and recreate the API container. The isolated demo disables Google.
+
+The guide reports `google_enabled`. When enabled, visible cards call the
+authenticated `GET /api/v1/places/google` with provider and place ID. Covo
+resolves the existing listing and requests [Text Search](https://developers.google.com/maps/documentation/places/web-service/text-search)
+with the venue name, area and venue coordinates. A unique nearby name match
+can supply the Google Maps score, rating count and listing link. For guide
+entries and listings without photos, Covo can also request one
+[Place Photo](https://developers.google.com/maps/documentation/places/web-service/place-photos).
+Search and photo requests may incur charges. No group records or user GPS
+coordinates are included in Google queries.
+
+Google content is displayed separately from OpenStreetMap, with attribution,
+and excluded from stored snapshots. See [Google’s display policies](https://developers.google.com/maps/documentation/places/web-service/policies).
+Missing credentials, ambiguous results and failures leave a Google Maps
+search link. Bundled category images provide illustrative fallback photos.
+
+## Trending around Hyderabad
+
+`GET /api/v1/places/trending` checks English Wikipedia’s Hyderabad tourist
+attractions category for geotagged entries with Commons photos. Each API
+process refreshes on demand after six hours. Discover checks hourly while
+open. The ranking compares two consecutive seven-day windows of complete
+pageviews, with at least 35 prior views. It measures reading interest only.
+The section hides on missing data. Saved snapshots remain accessible if
+the ranking changes or Wikimedia is unavailable.
+
 ## Geoapify setup
 
 The API defaults to `PLACES_PROVIDER=geoapify`. Create a key in
